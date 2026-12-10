@@ -1,0 +1,2435 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Assistente de Rematrícula e Grade</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+          },
+          gridTemplateColumns: {
+            '24': 'repeat(24, minmax(0, 1fr))'
+          },
+          gridColumn: {
+            'span-9': 'span 9 / span 9',
+            'span-15': 'span 15 / span 15'
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --font-scale: 1;
+    }
+
+    html {
+      font-size: calc(16px * var(--font-scale));
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .data-passada { color: #dc2626; font-weight: 700; }
+    .dark .data-passada { color: #f87171; font-weight: 700; }
+
+    .data-proxima { color: #b45309; font-weight: 700; }
+    .dark .data-proxima { color: #fbbf24; font-weight: 700; }
+
+    .bg-app-light {
+      background-color: #f1f5f9;
+      background-image:
+        radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.08) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(16, 185, 129, 0.07) 0px, transparent 50%);
+    }
+    .dark .bg-app-light {
+      background-color: #0b1120;
+      background-image:
+        radial-gradient(at 0% 0%, rgba(56, 189, 248, 0.09) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(16, 185, 129, 0.07) 0px, transparent 50%);
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .dark ::-webkit-scrollbar-thumb { background: #334155; }
+    .dark ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, label:focus-visible {
+      outline: 2px solid #38bdf8;
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+<body class="bg-app-light text-slate-800 dark:text-slate-100 min-h-screen transition-colors duration-300">
+
+  <!-- TOP BAR DESTACADA -->
+  <header class="sticky top-0 z-30 bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950 text-white shadow-lg border-b border-white/10">
+    <div class="w-full px-4 sm:px-6 lg:px-8 2xl:px-10 py-3.5 flex flex-wrap items-center justify-between gap-4">
+
+      <!-- Identidade e Status da Base -->
+      <div class="flex flex-wrap items-center gap-3.5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-500 flex items-center justify-center shadow-md shadow-sky-500/20 shrink-0">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+          </svg>
+        </div>
+
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">Assistente de Rematrícula</h1>
+            <span id="dataConsultaBadge" class="text-[11px] font-semibold bg-white/10 text-sky-200 border border-white/15 px-2.5 py-0.5 rounded-full"></span>
+            <span id="integridadeBaseBadge" class="hidden text-[11px] font-medium bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 px-2.5 py-0.5 rounded-full"></span>
+          </div>
+          <span id="statusArquivo" class="text-xs text-slate-300 block mt-0.5">Aguardando planilha (.xlsx)</span>
+        </div>
+      </div>
+
+      <!-- Controles Principais e Acessibilidade -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+
+        <!-- Alternância Secretaria / Financeiro -->
+        <div class="inline-flex rounded-xl bg-white/10 p-1 border border-white/15 text-xs font-semibold backdrop-blur-sm" role="group" aria-label="Modo de visualização">
+          <button id="modoSecretariaBtn" type="button" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition-all">
+            Versão Secretaria
+          </button>
+          <button id="modoFinanceiroBtn" type="button" class="px-3 py-1.5 rounded-lg text-slate-200 hover:text-white transition-all">
+            Versão Financeiro
+          </button>
+        </div>
+
+        <!-- Seletor de Curso -->
+        <div id="cursoWrapper" class="hidden items-center gap-2 bg-white/10 border border-white/15 rounded-xl px-3 py-1.5">
+          <label for="cursoSelect" class="text-xs font-semibold text-sky-200">Curso:</label>
+          <select id="cursoSelect" class="bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer [&>option]:text-slate-900"></select>
+        </div>
+
+        <!-- Botão Novo Atendimento -->
+        <button id="novoAtendimentoBtn" type="button" title="Limpa seleções e dados do aluno, mantendo curso e planilha"
+          class="hidden inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-bold px-3.5 py-2 transition-all active:scale-[0.98]">
+          <span>Novo Atendimento</span>
+        </button>
+
+        <!-- Upload / Atualizar Excel -->
+        <label id="uploadExcelLabel" class="cursor-pointer inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white text-xs font-bold px-3.5 py-2 shadow-md shadow-sky-500/20 transition-all active:scale-[0.98]">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          <span id="uploadExcelTxt">Carregar Excel</span>
+          <input id="fileInput" type="file" accept=".xlsx,.xls" class="hidden" />
+        </label>
+
+        <!-- Histórico Recente da Sessão -->
+        <button id="historicoBtn" type="button" title="Histórico dos últimos 5 atendimentos copiados nesta sessão"
+          class="hidden relative inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-slate-100 transition">
+          <span>Histórico</span>
+          <span id="historicoCountBadge" class="px-1.5 py-0.2 rounded-full bg-sky-500 text-white text-[10px] font-bold">0</span>
+        </button>
+
+        <!-- Barra de Acessibilidade: Fonte + Tema -->
+        <div class="flex items-center gap-1 pl-2 border-l border-white/15">
+          <button id="fontDecBtn" type="button" title="Diminuir fonte" aria-label="Diminuir tamanho da fonte"
+            class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-slate-100 flex items-center justify-center transition">
+            A-
+          </button>
+          <button id="fontResetBtn" type="button" title="Fonte padrão" aria-label="Restaurar tamanho padrão da fonte"
+            class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-slate-100 flex items-center justify-center transition">
+            A
+          </button>
+          <button id="fontIncBtn" type="button" title="Aumentar fonte" aria-label="Aumentar tamanho da fonte"
+            class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-slate-100 flex items-center justify-center transition">
+            A+
+          </button>
+
+          <button id="themeToggleBtn" type="button" title="Alternar tema claro/escuro" aria-label="Alternar entre tema claro e tema escuro"
+            class="ml-1 inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-amber-200 dark:text-sky-200 transition">
+            <span id="themeIcon" aria-hidden="true">🌙</span>
+            <span id="themeLabel" class="hidden sm:inline">Escuro</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <main class="w-full px-4 sm:px-6 lg:px-8 2xl:px-10 py-5 space-y-5">
+
+    <!-- Gaveta de Histórico Recente da Sessão (últimos 5) -->
+    <section id="historicoDrawer" class="hidden bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-900/70 rounded-2xl p-4 shadow-sm space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+        <div class="text-xs font-extrabold text-slate-900 dark:text-white">
+          Histórico Recente da Sessão <span class="font-normal text-slate-500 dark:text-slate-400">(últimos 5 textos copiados)</span>
+        </div>
+        <button id="fecharHistoricoBtn" type="button" class="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">
+          Fechar ✕
+        </button>
+      </div>
+      <div id="historicoLista" class="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-5 gap-3 text-xs"></div>
+    </section>
+
+    <!-- Caixa de Diagnóstico / Instrução inicial -->
+    <div id="diagnosticoBox" class="bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 text-xs text-slate-600 dark:text-slate-300 shadow-sm flex items-center gap-3">
+      <span class="w-2.5 h-2.5 rounded-full bg-sky-500 shrink-0"></span>
+      <div>
+        Carregue a planilha com as abas <strong class="text-slate-900 dark:text-white">BASE_GERAL</strong>, <strong class="text-slate-900 dark:text-white">TABELA_UCS</strong> e <strong class="text-slate-900 dark:text-white">TABELA_VALORES</strong> para iniciar o atendimento. Ela ficará salva localmente no navegador para os próximos acessos.
+      </div>
+    </div>
+
+    <!-- Validador de pendência entre UCs marcadas (tabela 1) e turmas escolhidas (tabela 2) -->
+    <div id="validadorSelecaoBox" class="hidden bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700/70 text-amber-950 dark:text-amber-100 rounded-2xl p-4 text-xs flex flex-wrap items-center justify-between gap-3 shadow-sm">
+      <div class="flex items-center gap-2.5">
+        <span class="text-base" aria-hidden="true">⚠️</span>
+        <div id="validadorSelecaoMsg" class="font-medium leading-relaxed"></div>
+      </div>
+      <span id="validadorSelecaoBadge" class="px-3 py-1 rounded-full bg-amber-200/90 dark:bg-amber-800/80 text-amber-950 dark:text-amber-100 font-bold text-[11px] shrink-0"></span>
+    </div>
+
+    <!-- Área Principal -->
+    <div id="workspace" class="hidden grid grid-cols-1 xl:grid-cols-12 2xl:grid-cols-24 gap-5 2xl:gap-6 items-start">
+
+      <!-- ESQUERDA: Tabela 01 - Seleção de UCs com botão de copiar nomes -->
+      <section id="selecaoUcsSection" class="xl:col-span-5 2xl:col-span-9 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+        <div class="bg-gradient-to-r from-indigo-600 to-blue-600 dark:from-indigo-700 dark:to-blue-800 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-sky-300"></span>
+            <span id="contadorUcs" class="text-xs font-bold tracking-wide">0 UCs carregadas</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="copiarUcsBtn" type="button" title="Copia apenas o nome das Unidades Curriculares selecionadas"
+              class="text-[11px] font-bold bg-emerald-500 hover:bg-emerald-400 text-white px-2.5 py-1 rounded-lg shadow-sm transition active:scale-[0.98]">
+              Copiar UCs
+            </button>
+            <button id="selecionarTodasBtn" type="button" class="text-[11px] font-semibold bg-white/15 hover:bg-white/25 px-2.5 py-1 rounded-lg transition">
+              Selecionar todas
+            </button>
+            <button id="limparBtn" type="button" class="text-[11px] font-semibold bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg transition">
+              Limpar
+            </button>
+          </div>
+        </div>
+
+        <!-- Busca rápida de UCs -->
+        <div class="p-2.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800">
+          <input id="buscaUcInput" type="search" placeholder="Filtrar UC por número ou nome (Esc limpa)..."
+            class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none" />
+        </div>
+
+        <div class="overflow-x-auto max-h-[500px] 2xl:max-h-[640px] overflow-y-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-50 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-10">
+              <tr>
+                <th class="py-2.5 px-2.5 w-16 font-bold uppercase tracking-wider text-[11px]">Etapa</th>
+                <th class="py-2.5 px-3 font-bold uppercase tracking-wider text-[11px]">
+                  Unidade Curricular <span class="font-normal normal-case text-slate-400">(clique para selecionar)</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody id="tabelaSelecaoBody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- DIREITA (Versão Secretaria): Tabela 02 - Turmas Filtradas com botão de copiar seleções -->
+      <section id="turmasDisponiveisSection" class="xl:col-span-7 2xl:col-span-15 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+        <div class="bg-gradient-to-r from-slate-800 to-slate-900 dark:from-slate-800 dark:to-slate-950 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs font-bold flex flex-wrap items-center gap-2">
+            <span>Turmas Disponíveis</span>
+            <span class="font-normal text-slate-300 text-[11px]">(Início &ge; -35d • Limite &ge; -7d • Ciclo crescente)</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="copiarTurmasSelecionadasBtn" type="button" title="Copia Unidade Curricular e data de início das turmas escolhidas"
+              class="text-[11px] font-bold bg-sky-500 hover:bg-sky-400 text-white px-3 py-1 rounded-lg shadow-sm transition active:scale-[0.98]">
+              Copiar seleções
+            </button>
+            <button id="sugerirGradeBtn" type="button" title="Prioriza turmas numeradas, escada cronológica por módulo/etapa e Projetos Integradores em paralelo às demais UCs"
+              class="text-[11px] font-bold bg-emerald-500 hover:bg-emerald-400 text-white px-3 py-1 rounded-lg shadow-sm transition active:scale-[0.98]">
+              Sugerir grade (escada)
+            </button>
+            <span id="contadorTurmas" class="text-[11px] font-bold bg-sky-500/20 text-sky-200 border border-sky-400/30 px-2.5 py-0.5 rounded-full">0 turmas</span>
+          </div>
+        </div>
+
+        <div class="px-4 py-2.5 bg-slate-50/90 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-4 text-[11px] text-slate-600 dark:text-slate-300">
+            <span class="font-semibold text-slate-500 dark:text-slate-400">Legenda Início:</span>
+            <span class="data-passada flex items-center gap-1">● Anterior a hoje</span>
+            <span class="data-proxima flex items-center gap-1">● Hoje até 14 dias</span>
+            <span class="flex items-center gap-1">● &gt; 14 dias</span>
+          </div>
+          <input id="buscaTurmaInput" type="search" placeholder="Filtrar turma, ciclo ou UC (Esc limpa)..."
+            class="w-full sm:w-64 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none" />
+        </div>
+
+        <div class="overflow-x-auto max-h-[470px] 2xl:max-h-[605px] overflow-y-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-100/90 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-10">
+              <tr>
+                <th class="py-2 px-1.5 font-bold w-12">Curso</th>
+                <th class="py-2 px-1.5 font-bold w-16">Ciclo</th>
+                <th class="py-2 px-1.5 font-bold w-12 text-center">Et.</th>
+                <th class="py-2 px-1.5 font-bold w-12 text-center">Mód.</th>
+                <th class="py-2 px-1.5 font-bold w-16">Turma</th>
+                <th class="py-2 px-2 font-bold">Unidade Curricular</th>
+                <th class="py-2 px-1.5 font-bold w-24">Início</th>
+                <th class="py-2 px-1.5 font-bold w-24">Fim</th>
+                <th class="py-2 px-1.5 font-bold w-24">Limite</th>
+              </tr>
+            </thead>
+            <tbody id="tabelaTurmasBody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- DIREITA (Versão Financeiro): Aba Financeiro direta -->
+      <section id="financeiroDiretoSection" class="hidden xl:col-span-7 2xl:col-span-15 bg-white dark:bg-slate-900 border border-emerald-200/80 dark:border-emerald-900/60 rounded-2xl p-5 shadow-sm space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3.5">
+          <div>
+            <h2 class="text-sm font-extrabold text-emerald-900 dark:text-emerald-300">Financeiro — Simulação de Valores e Parcelas</h2>
+            <p id="infoFinanceiraCursoDireto" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"></p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-4 text-xs">
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none font-medium text-slate-700 dark:text-slate-200">
+              <input id="desconto20CheckFin" type="checkbox" class="rounded border-slate-400 text-emerald-600 focus:ring-emerald-500" />
+              <span>Desconto 20% (padrão)</span>
+            </label>
+
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none font-medium text-slate-700 dark:text-slate-200">
+              <input id="descontoCustomCheckFin" type="checkbox" class="rounded border-slate-400 text-emerald-600 focus:ring-emerald-500" />
+              <span>Desconto específico (%)</span>
+            </label>
+
+            <div id="descontoCustomBoxFin" class="hidden items-center gap-1.5">
+              <input id="descontoCustomInputFin" type="number" min="0" max="100" step="0.5" value="0"
+                class="w-20 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:border-emerald-500 focus:outline-none" />
+              <span class="text-slate-600 dark:text-slate-300 font-semibold">%</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="financeiroDiretoVazio" class="border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl p-10 text-center text-xs text-slate-400 dark:text-slate-500">
+          Clique em uma ou mais Unidades Curriculares à esquerda para visualizar a carga horária, valores e parcelas.
+        </div>
+
+        <div id="financeiroDiretoConteudo" class="hidden space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/70 rounded-xl p-3.5">
+              <div class="text-[11px] uppercase text-slate-500 dark:text-slate-400 font-semibold">UCs Marcadas</div>
+              <div id="finDirQtdUcs" class="text-xl font-extrabold text-slate-900 dark:text-white mt-0.5">0</div>
+            </div>
+            <div class="bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/70 rounded-xl p-3.5">
+              <div class="text-[11px] uppercase text-slate-500 dark:text-slate-400 font-semibold">Carga Horária Total</div>
+              <div id="finDirChTotal" class="text-xl font-extrabold text-slate-900 dark:text-white mt-0.5">0h</div>
+            </div>
+            <div class="bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/70 rounded-xl p-3.5">
+              <div class="text-[11px] uppercase text-slate-500 dark:text-slate-400 font-semibold">Valor Sem Desconto</div>
+              <div id="finDirValorBruto" class="text-xl font-extrabold text-slate-700 dark:text-slate-200 mt-0.5">R$ 0,00</div>
+            </div>
+            <div class="bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-700/70 rounded-xl p-3.5">
+              <div id="finDirValorFinalLabel" class="text-[11px] uppercase text-emerald-700 dark:text-emerald-300 font-bold">Valor Total Geral</div>
+              <div id="finDirValorFinal" class="text-xl font-extrabold text-emerald-800 dark:text-emerald-200 mt-0.5">R$ 0,00</div>
+            </div>
+          </div>
+
+          <div id="financeiroDiretoEtapasContainer" class="space-y-3.5"></div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- ABAIXO (Versão Secretaria): Resumo da Proposta -->
+    <section id="resumoSection" class="hidden bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3.5">
+        <div>
+          <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Resumo da Proposta</h2>
+          <p id="infoCursoResumo" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"></p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="bg-slate-100 dark:bg-slate-800 px-3.5 py-1.5 rounded-xl text-xs border border-slate-200/70 dark:border-slate-700">
+            <span class="text-slate-500 dark:text-slate-400">UCs escolhidas:</span>
+            <strong id="resumoQtdUcs" class="text-slate-900 dark:text-white ml-1">0</strong>
+          </div>
+          <div class="bg-slate-100 dark:bg-slate-800 px-3.5 py-1.5 rounded-xl text-xs border border-slate-200/70 dark:border-slate-700">
+            <span class="text-slate-500 dark:text-slate-400">Turmas usadas:</span>
+            <strong id="resumoQtdTurmas" class="text-slate-900 dark:text-white ml-1">0</strong>
+          </div>
+          <div class="bg-indigo-50 dark:bg-indigo-950/60 px-3.5 py-1.5 rounded-xl text-xs border border-indigo-200/70 dark:border-indigo-800/70">
+            <span class="text-indigo-700 dark:text-indigo-300">CH Total:</span>
+            <strong id="resumoChBadge" class="text-indigo-950 dark:text-indigo-100 ml-1">0h</strong>
+          </div>
+          <button id="copiarTabelaBtn" type="button" title="Copia a tabela de resumo pronta para colar no Excel ou e-mail"
+            class="text-xs font-bold bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 px-3.5 py-1.5 rounded-xl transition">
+            Copiar resumo (tabela)
+          </button>
+        </div>
+      </div>
+
+      <div id="alertasResumo" class="hidden space-y-2 text-xs"></div>
+
+      <div class="grid grid-cols-1 2xl:grid-cols-12 gap-6 items-start">
+
+        <!-- Coluna Principal do Resumo + Financeiro -->
+        <div class="2xl:col-span-7 space-y-4">
+          <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-50 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+                <tr>
+                  <th class="py-2.5 px-3 font-bold">TURMA</th>
+                  <th class="py-2.5 px-3 font-bold">INICIO</th>
+                  <th class="py-2.5 px-3 font-bold">FIM</th>
+                  <th class="py-2.5 px-3 font-bold">LIMITE</th>
+                  <th class="py-2.5 px-3 font-bold">UNIDADE CURRICULAR</th>
+                  <th class="py-2.5 px-3 font-bold text-right">CH</th>
+                  <th class="py-2.5 px-3 font-bold">REQUISITO</th>
+                </tr>
+              </thead>
+              <tbody id="tabelaResumoBody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+            </table>
+          </div>
+
+          <!-- Botão de Exibir / Ocultar Financeiro posicionado entre a planilha de resumo e o financeiro -->
+          <div class="flex items-center justify-end">
+            <button id="toggleFinanceiroBtn" type="button" class="inline-flex items-center gap-2 text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white px-4 py-2 rounded-xl shadow-sm transition-all active:scale-[0.98]">
+              Ocultar Financeiro
+            </button>
+          </div>
+
+          <!-- CAMPO FINANCEIRO (Ocultável / Exibível) -->
+          <div id="financeiroPanel" class="border border-emerald-200/90 dark:border-emerald-900/70 bg-emerald-50/40 dark:bg-emerald-950/20 rounded-2xl p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-200/70 dark:border-emerald-900/60 pb-3">
+              <div>
+                <h3 class="text-sm font-extrabold text-emerald-950 dark:text-emerald-300">Financeiro</h3>
+                <p id="infoFinanceiraCurso" class="text-xs text-emerald-800/80 dark:text-emerald-400/80 mt-0.5"></p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-4 text-xs">
+                <label class="inline-flex items-center gap-2 cursor-pointer select-none font-medium text-slate-800 dark:text-slate-200">
+                  <input id="desconto20Check" type="checkbox" class="rounded border-slate-400 text-emerald-600 focus:ring-emerald-500" />
+                  <span>Desconto 20% (padrão)</span>
+                </label>
+
+                <label class="inline-flex items-center gap-2 cursor-pointer select-none font-medium text-slate-800 dark:text-slate-200">
+                  <input id="descontoCustomCheck" type="checkbox" class="rounded border-slate-400 text-emerald-600 focus:ring-emerald-500" />
+                  <span>Desconto específico (%)</span>
+                </label>
+
+                <div id="descontoCustomBox" class="hidden items-center gap-1.5">
+                  <input id="descontoCustomInput" type="number" min="0" max="100" step="0.5" value="0"
+                    class="w-20 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:border-emerald-500 focus:outline-none" />
+                  <span class="text-slate-600 dark:text-slate-300 font-semibold">%</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3.5">
+                <div class="text-[11px] uppercase text-slate-500 dark:text-slate-400 font-semibold">Carga Horária Total</div>
+                <div id="finChTotal" class="text-lg font-extrabold text-slate-900 dark:text-white mt-0.5">0h</div>
+              </div>
+              <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3.5">
+                <div class="text-[11px] uppercase text-slate-500 dark:text-slate-400 font-semibold">Valor Sem Desconto</div>
+                <div id="finValorBruto" class="text-lg font-extrabold text-slate-700 dark:text-slate-200 mt-0.5">R$ 0,00</div>
+              </div>
+              <div class="bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700/70 rounded-xl p-3.5">
+                <div id="finValorFinalLabel" class="text-[11px] uppercase text-emerald-700 dark:text-emerald-300 font-bold">Valor Total Geral</div>
+                <div id="finValorFinal" class="text-lg font-extrabold text-emerald-800 dark:text-emerald-200 mt-0.5">R$ 0,00</div>
+              </div>
+            </div>
+
+            <div id="financeiroEtapasContainer" class="space-y-3.5"></div>
+          </div>
+        </div>
+
+        <!-- Coluna do Texto para Atendimento -->
+        <div class="2xl:col-span-5 space-y-3 bg-slate-50/90 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <label for="textoResposta" class="text-xs font-extrabold text-slate-800 dark:text-slate-100">Texto para Atendimento</label>
+              <span class="text-[10px] text-slate-400 dark:text-slate-500 hidden sm:inline">(Ctrl + Shift + C)</span>
+            </div>
+            <button id="copiarBtn" type="button" class="inline-flex items-center gap-1.5 text-xs font-bold bg-slate-900 hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500 text-white px-4 py-1.5 rounded-xl shadow-sm transition-all active:scale-[0.98]">
+              Copiar texto
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-1.5">
+              <label for="nomeAlunoInput" class="text-[11px] font-medium text-slate-600 dark:text-slate-300">Aluno:</label>
+              <input id="nomeAlunoInput" type="text" value="" placeholder="[NOME ALUNO]"
+                class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-100 focus:border-sky-500 focus:outline-none w-36" />
+            </div>
+            <div class="flex items-center gap-1.5">
+              <label for="dataParcelaInput" class="text-[11px] font-medium text-slate-600 dark:text-slate-300">1ª parcela:</label>
+              <input id="dataParcelaInput" type="text" value="" maxlength="5" placeholder=""
+                class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-100 focus:border-sky-500 focus:outline-none w-20" />
+            </div>
+            <div class="flex items-center gap-1.5">
+              <label for="numeroContratoInput" class="text-[11px] font-medium text-slate-600 dark:text-slate-300">Contrato:</label>
+              <input id="numeroContratoInput" type="text" value="" placeholder=""
+                class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-100 focus:border-sky-500 focus:outline-none w-24" />
+            </div>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-xs font-medium text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-900 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700">
+              <input id="avisoRematriculaCheck" type="checkbox" class="rounded border-slate-400 text-sky-600 focus:ring-sky-500" />
+              <span>Aviso rematrícula</span>
+            </label>
+          </div>
+
+          <textarea id="textoResposta" rows="20" readonly class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3.5 text-xs text-slate-700 dark:text-slate-200 leading-relaxed focus:outline-none"></textarea>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal Suave de Validação de Placeholders ao Copiar -->
+  <div id="placeholderModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-start gap-3">
+        <span class="text-xl" aria-hidden="true">⚠️</span>
+        <div>
+          <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Campo obrigatório não preenchido</h3>
+          <p id="placeholderModalMsg" class="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <button id="cancelarCopiaBtn" type="button" class="text-xs font-semibold px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
+          Voltar e preencher
+        </button>
+        <button id="confirmarCopiaBtn" type="button" class="text-xs font-bold px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white transition">
+          Copiar mesmo assim
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      modo: "secretaria",
+      baseGeral: [],
+      tabelaUcs: [],
+      tabelaValores: [],
+      cursoKey: "",
+      cursoNome: "",
+      ucsMarcadas: new Set(),
+      turmaEscolhidaPorUc: {},
+      financeiroVisivel: true,
+      parcelaPorEtapa: {},
+      descontoTipo: "nenhum",
+      descontoCustomValor: 0,
+      buscaUc: "",
+      buscaTurma: "",
+      historicoSessao: [],
+      ultimoHtmlTurmas: null,
+      ultimoContadorTurmas: "0 turmas",
+      fontScale: 1
+    };
+
+    // =========================================================
+    // PERSISTÊNCIA LOCAL DA PLANILHA (IndexedDB)
+    // =========================================================
+    const DB_NAME = "AssistenteRematriculaDB";
+    const STORE_NAME = "planilhaCache";
+
+    function abrirDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject(new Error("IndexedDB indisponível"));
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function salvarCachePlanilha(payload) {
+      try {
+        const db = await abrirDB();
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).put(payload, "ultimaBase");
+      } catch {}
+    }
+
+    async function carregarCachePlanilha() {
+      try {
+        const db = await abrirDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, "readonly");
+          const req = tx.objectStore(STORE_NAME).get("ultimaBase");
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+      } catch {
+        return null;
+      }
+    }
+
+    // =========================================================
+    // ACESSIBILIDADE: TEMA CLARO / ESCURO E TAMANHO DE FONTE
+    // =========================================================
+    function aplicarTema(tema) {
+      const html = document.documentElement;
+      const icon = document.getElementById("themeIcon");
+      const label = document.getElementById("themeLabel");
+      if (tema === "dark") {
+        html.classList.add("dark");
+        icon.textContent = "☀️";
+        label.textContent = "Claro";
+      } else {
+        html.classList.remove("dark");
+        icon.textContent = "🌙";
+        label.textContent = "Escuro";
+      }
+      try { localStorage.setItem("rematricula_tema", tema); } catch {}
+    }
+
+    function inicializarAcessibilidade() {
+      let temaSalvo = "light";
+      try {
+        temaSalvo = localStorage.getItem("rematricula_tema") ||
+          (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        const scaleSalvo = parseFloat(localStorage.getItem("rematricula_font_scale"));
+        if (!isNaN(scaleSalvo) && scaleSalvo >= 0.85 && scaleSalvo <= 1.25) {
+          state.fontScale = scaleSalvo;
+          document.documentElement.style.setProperty("--font-scale", state.fontScale);
+        }
+      } catch {}
+      aplicarTema(temaSalvo);
+    }
+
+    function ajustarFonte(delta) {
+      if (delta === 0) {
+        state.fontScale = 1;
+      } else {
+        state.fontScale = Math.min(1.25, Math.max(0.85, Number((state.fontScale + delta).toFixed(2))));
+      }
+      document.documentElement.style.setProperty("--font-scale", state.fontScale);
+      try { localStorage.setItem("rematricula_font_scale", String(state.fontScale)); } catch {}
+    }
+
+    function normKey(v) {
+      return String(v ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toUpperCase();
+    }
+
+    function normStr(v) {
+      return String(v ?? "").replace(/\s+/g, " ").trim();
+    }
+
+    function extrairCodigoUc(ucStr) {
+      const limpo = normStr(ucStr);
+      const match = limpo.match(/^UC\s*0*(\d+)/i);
+      if (match) return `UC${Number(match[1])}`;
+      const prefixo = limpo.split(/[:\-–]/)[0]?.trim();
+      return prefixo || limpo;
+    }
+
+    function temNumeroTurmaValido(turmaStr) {
+      const t = normStr(turmaStr);
+      return t !== "" && t !== "—" && t !== "-" && normKey(t) !== "SEM TURMA" && normKey(t) !== "A DEFINIR";
+    }
+
+    function isProjetoIntegrador(ucStr) {
+      return normKey(ucStr).includes("PROJETO INTEGRADOR");
+    }
+
+    function temRequisitoReal(req) {
+      const k = normKey(req);
+      const padroesSemRequisito = new Set([
+        "", "-", "NENHUM", "NAO", "NAO HA", "SEM REQUISITO", "N/A", "NONE", "NULL", "NAN"
+      ]);
+      return !padroesSemRequisito.has(k);
+    }
+
+    function parseNum(v) {
+      if (typeof v === "number") return Number.isFinite(v) ? v : null;
+      if (v === null || v === undefined || v === "") return null;
+      const s = String(v)
+        .replace(/R\$/gi, "")
+        .replace(/\s+/g, "")
+        .replace(/\.(?=\d{3}(?:,|$))/g, "")
+        .replace(",", ".");
+      const n = Number(s);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function parseDataDia(v) {
+      if (v === null || v === undefined || v === "") return null;
+      if (v instanceof Date) {
+        if (isNaN(v.getTime())) return null;
+        return new Date(v.getFullYear(), v.getMonth(), v.getDate());
+      }
+      if (typeof v === "number" && Number.isFinite(v) && v > 20000 && v < 90000) {
+        const d = new Date(Math.round((v - 25569) * 86400 * 1000));
+        return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+      }
+      const s = String(v).trim();
+      if (!s) return null;
+
+      const br = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+      if (br) {
+        const dia = Number(br[1]);
+        const mes = Number(br[2]);
+        let ano = Number(br[3]);
+        if (ano < 100) ano += 2000;
+        const d = new Date(ano, mes - 1, dia);
+        if (d.getFullYear() === ano && d.getMonth() === mes - 1 && d.getDate() === dia) return d;
+        return null;
+      }
+
+      const iso = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+      if (iso) {
+        const ano = Number(iso[1]);
+        const mes = Number(iso[2]);
+        const dia = Number(iso[3]);
+        const d = new Date(ano, mes - 1, dia);
+        if (d.getFullYear() === ano && d.getMonth() === mes - 1 && d.getDate() === dia) return d;
+        return null;
+      }
+
+      const fb = new Date(s);
+      if (isNaN(fb.getTime())) return null;
+      return new Date(fb.getFullYear(), fb.getMonth(), fb.getDate());
+    }
+
+    function fmtData(d) {
+      if (!(d instanceof Date) || isNaN(d.getTime())) return "Sem data";
+      return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+    }
+
+    function fmtDataHora(ts) {
+      if (!ts) return "";
+      const d = new Date(ts);
+      if (isNaN(d.getTime())) return "";
+      const dd = String(d.getDate()).padStart(2, "0");
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mi = String(d.getMinutes()).padStart(2, "0");
+      return `${dd}/${mm}/${d.getFullYear()} ${hh}:${mi}`;
+    }
+
+    function fmtMoeda(v) {
+      return (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+
+    function hojeDia() {
+      const n = new Date();
+      return new Date(n.getFullYear(), n.getMonth(), n.getDate());
+    }
+
+    function addDias(d, dias) {
+      const copy = new Date(d.getTime());
+      copy.setDate(copy.getDate() + dias);
+      return copy;
+    }
+
+    function diffDias(a, b) {
+      return Math.round((a.getTime() - b.getTime()) / 86400000);
+    }
+
+    function parseCiclo(cicloStr) {
+      const m = String(cicloStr ?? "").trim().match(/^(\d{4})\s*[\/\-]\s*(\d+)$/);
+      if (!m) return { valido: false, ano: 999999, num: 999999, raw: normKey(cicloStr) };
+      return { valido: true, ano: Number(m[1]), num: Number(m[2]), raw: normKey(cicloStr) };
+    }
+
+    function cmpCicloAsc(a, b) {
+      const ca = parseCiclo(a);
+      const cb = parseCiclo(b);
+      if (ca.valido && cb.valido) {
+        return (ca.ano - cb.ano) || (ca.num - cb.num);
+      }
+      if (ca.valido && !cb.valido) return -1;
+      if (!ca.valido && cb.valido) return 1;
+      return ca.raw.localeCompare(cb.raw, "pt-BR", { numeric: true });
+    }
+
+    function cmpTextoAsc(a, b) {
+      const na = parseFloat(String(a).replace(",", "."));
+      const nb = parseFloat(String(b).replace(",", "."));
+      if (!isNaN(na) && !isNaN(nb)) return na - nb;
+      return String(a).localeCompare(String(b), "pt-BR", { numeric: true });
+    }
+
+    function valorEtapaOrdem(etapaStr) {
+      const k = normKey(etapaStr).replace(/^ETAPA\s+/, "");
+      const romanos = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6 };
+      if (romanos[k]) return romanos[k];
+      const n = parseInt(k, 10);
+      return isNaN(n) ? 999 : n;
+    }
+
+    function formatarTituloEtapa(etapaStr) {
+      const limpo = normStr(etapaStr);
+      if (!limpo || limpo === "—") return "ETAPA I.";
+      if (/^etapa\s+/i.test(limpo)) {
+        return `${limpo.toUpperCase().replace(/\.+$/, "")}.`;
+      }
+      return `ETAPA ${limpo.toUpperCase().replace(/\.+$/, "")}.`;
+    }
+
+    function formatarLabelEtapaCurto(etapaStr) {
+      const limpo = normStr(etapaStr);
+      if (!limpo || limpo === "—") return "Etapa I";
+      if (/^etapa\s+/i.test(limpo)) return limpo;
+      return `Etapa ${limpo}`;
+    }
+
+    function obterMaiorTurma(listaTurmas) {
+      const validas = Array.from(new Set(listaTurmas.map(t => normStr(t)).filter(t => temNumeroTurmaValido(t))));
+      if (!validas.length) return "[TURMA]";
+      validas.sort((a, b) => {
+        const na = parseInt(a.replace(/\D/g, ""), 10);
+        const nb = parseInt(b.replace(/\D/g, ""), 10);
+        if (!isNaN(na) && !isNaN(nb) && na !== nb) return nb - na;
+        return b.localeCompare(a, "pt-BR", { numeric: true });
+      });
+      return validas[0];
+    }
+
+    function acharAba(wb, nomes) {
+      const mapa = new Map((wb.SheetNames || []).map(n => [normKey(n), n]));
+      for (const nome of nomes) {
+        if (mapa.has(normKey(nome))) return mapa.get(normKey(nome));
+      }
+      return null;
+    }
+
+    function lerAba(wb, aba) {
+      if (!aba || !wb.Sheets[aba]) return [];
+      const raw = XLSX.utils.sheet_to_json(wb.Sheets[aba], { defval: "", raw: true });
+      return raw.map(obj => {
+        const out = {};
+        for (const [k, v] of Object.entries(obj)) out[normKey(k)] = v;
+        return out;
+      });
+    }
+
+    function inicializarDataConsulta() {
+      document.getElementById("dataConsultaBadge").textContent = `Ref.: ${fmtData(hojeDia())}`;
+    }
+
+    function setModo(novoModo) {
+      state.modo = novoModo;
+      const btnSec = document.getElementById("modoSecretariaBtn");
+      const btnFin = document.getElementById("modoFinanceiroBtn");
+
+      if (novoModo === "secretaria") {
+        btnSec.className = "px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition-all";
+        btnFin.className = "px-3 py-1.5 rounded-lg text-slate-200 hover:text-white transition-all";
+      } else {
+        btnFin.className = "px-3 py-1.5 rounded-lg bg-emerald-500 text-white shadow-sm transition-all";
+        btnSec.className = "px-3 py-1.5 rounded-lg text-slate-200 hover:text-white transition-all";
+      }
+
+      aplicarVisibilidadeModo();
+      renderValidadorSelecao();
+      renderResumo();
+      renderFinanceiroDireto();
+    }
+
+    function aplicarVisibilidadeModo() {
+      const temDados = state.baseGeral.length > 0;
+      const isSecretaria = state.modo === "secretaria";
+
+      const turmasSec = document.getElementById("turmasDisponiveisSection");
+      const finDiretoSec = document.getElementById("financeiroDiretoSection");
+      const resumoSec = document.getElementById("resumoSection");
+      const validadorBox = document.getElementById("validadorSelecaoBox");
+
+      if (!temDados) {
+        turmasSec.classList.add("hidden");
+        finDiretoSec.classList.add("hidden");
+        resumoSec.classList.add("hidden");
+        validadorBox.classList.add("hidden");
+        return;
+      }
+
+      if (isSecretaria) {
+        turmasSec.classList.remove("hidden");
+        finDiretoSec.classList.add("hidden");
+      } else {
+        turmasSec.classList.add("hidden");
+        finDiretoSec.classList.remove("hidden");
+        resumoSec.classList.add("hidden");
+        validadorBox.classList.add("hidden");
+      }
+    }
+
+    function sincronizarControlesDesconto() {
+      const is20 = state.descontoTipo === "20";
+      const isCustom = state.descontoTipo === "custom";
+
+      document.getElementById("desconto20Check").checked = is20;
+      document.getElementById("desconto20CheckFin").checked = is20;
+
+      document.getElementById("descontoCustomCheck").checked = isCustom;
+      document.getElementById("descontoCustomCheckFin").checked = isCustom;
+
+      document.getElementById("descontoCustomInput").value = state.descontoCustomValor;
+      document.getElementById("descontoCustomInputFin").value = state.descontoCustomValor;
+
+      const boxSec = document.getElementById("descontoCustomBox");
+      const boxFin = document.getElementById("descontoCustomBoxFin");
+      if (isCustom) {
+        boxSec.classList.remove("hidden");
+        boxSec.classList.add("flex");
+        boxFin.classList.remove("hidden");
+        boxFin.classList.add("flex");
+      } else {
+        boxSec.classList.add("hidden");
+        boxSec.classList.remove("flex");
+        boxFin.classList.add("hidden");
+        boxFin.classList.remove("flex");
+      }
+    }
+
+    function getPercentualDesconto() {
+      if (state.descontoTipo === "20") return 20;
+      if (state.descontoTipo === "custom") {
+        const v = Number(state.descontoCustomValor);
+        if (!isNaN(v) && v >= 0 && v <= 100) return v;
+        return 0;
+      }
+      return 0;
+    }
+
+    function aplicarBaseNaInterface({ baseGeral, tabelaUcs, tabelaValores, fileName, fileLastModified, avisos = [] }) {
+      state.baseGeral = baseGeral.map(r => ({
+        ...r,
+        inicio: r.inicio ? new Date(r.inicio) : null,
+        fim: r.fim ? new Date(r.fim) : null,
+        limite: r.limite ? new Date(r.limite) : null
+      }));
+      state.tabelaUcs = (tabelaUcs || []).map((u, idx) => ({
+        ...u,
+        ordem: typeof u.ordem === "number" ? u.ordem : idx
+      }));
+      state.tabelaValores = tabelaValores;
+
+      document.getElementById("statusArquivo").textContent = `${fileName} (${state.baseGeral.length} registros)`;
+      document.getElementById("uploadExcelTxt").textContent = "Atualizar Excel";
+      document.getElementById("novoAtendimentoBtn").classList.remove("hidden");
+      document.getElementById("novoAtendimentoBtn").classList.add("inline-flex");
+      document.getElementById("historicoBtn").classList.remove("hidden");
+      document.getElementById("historicoBtn").classList.add("inline-flex");
+
+      const integridadeBadge = document.getElementById("integridadeBaseBadge");
+      if (fileLastModified) {
+        integridadeBadge.textContent = `Arquivo: ${fmtDataHora(fileLastModified)}`;
+        integridadeBadge.classList.remove("hidden");
+      } else {
+        integridadeBadge.classList.add("hidden");
+      }
+
+      if (avisos.length) {
+        mostrarDiagnostico("aviso", `Aviso: ${avisos.join(" • ")}.`);
+      } else {
+        ocultarDiagnostico();
+      }
+
+      popularCursos();
+      document.getElementById("workspace").classList.remove("hidden");
+      aplicarVisibilidadeModo();
+    }
+
+    function carregarExcel(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array", cellDates: false });
+          const abaBase = acharAba(wb, ["BASE_GERAL", "BASE GERAL"]);
+          const abaUcs = acharAba(wb, ["TABELA_UCS", "TABELA UCS"]);
+          const abaVal = acharAba(wb, ["TABELA_VALORES", "TABELA VALORES"]);
+
+          if (!abaBase) {
+            mostrarDiagnostico("erro", `Aba "BASE_GERAL" não encontrada. Abas disponíveis: ${wb.SheetNames.join(", ")}.`);
+            return;
+          }
+
+          const rowsBase = lerAba(wb, abaBase);
+          const rowsUcs = lerAba(wb, abaUcs);
+          const rowsVal = lerAba(wb, abaVal);
+
+          const parsedBase = rowsBase
+            .map((r, idx) => {
+              const curso = normStr(r["CURSO"]);
+              const uc = normStr(r["UNIDADES CURRICULARES"] || r["UNIDADE CURRICULAR"] || r["UC"]);
+              return {
+                id: idx,
+                curso,
+                cursoKey: normKey(curso),
+                ciclo: normStr(r["CICLO"]) || "—",
+                etapa: normStr(r["ETAPA"]) || "—",
+                modulo: normStr(r["MODULO"]) || "—",
+                turma: normStr(r["TURMA"]) || "—",
+                uc,
+                ucCodigo: extrairCodigoUc(uc),
+                ucKey: normKey(uc),
+                inicio: parseDataDia(r["INICIO"]),
+                fim: parseDataDia(r["FIM"]),
+                requisito: normStr(r["REQUISITO"]) || "",
+                limite: parseDataDia(r["LIMITE"])
+              };
+            })
+            .filter(x => x.cursoKey && x.ucKey);
+
+          if (!parsedBase.length) {
+            mostrarDiagnostico("erro", 'A aba "BASE_GERAL" não possui registros válidos de CURSO e UNIDADES CURRICULARES.');
+            return;
+          }
+
+          const parsedUcs = rowsUcs
+            .map((r, idx) => ({
+              ordem: idx,
+              cursoKey: normKey(r["CURSO"]),
+              ucKey: normKey(r["UNIDADES CURRICULARES"] || r["UNIDADE CURRICULAR"] || r["UC"]),
+              ch: parseNum(r["CARGA HORARIA"] ?? r["CARGA_HORARIA"] ?? r["CH"]) ?? 0
+            }))
+            .filter(x => x.ucKey);
+
+          const parsedVal = rowsVal
+            .map(r => ({
+              cursoKey: normKey(r["CURSO"]),
+              chTotal: parseNum(r["CARGA_HORARIA_TOTAL"] ?? r["CARGA HORARIA TOTAL"]) ?? 0,
+              valorTotal: parseNum(r["VALOR_TOTAL"] ?? r["VALOR TOTAL"]) ?? 0
+            }))
+            .filter(x => x.cursoKey);
+
+          const avisos = [];
+          if (!abaUcs) avisos.push("Aba TABELA_UCS não encontrada");
+          if (!abaVal) avisos.push("Aba TABELA_VALORES não encontrada");
+
+          const payload = {
+            baseGeral: parsedBase,
+            tabelaUcs: parsedUcs,
+            tabelaValores: parsedVal,
+            fileName: file.name,
+            fileLastModified: file.lastModified || Date.now(),
+            avisos
+          };
+
+          salvarCachePlanilha(payload);
+          aplicarBaseNaInterface(payload);
+        } catch (err) {
+          mostrarDiagnostico("erro", `Erro ao ler planilha (resultados anteriores preservados): ${err.message || err}`);
+          if (state.ultimoHtmlTurmas !== null) {
+            document.getElementById("tabelaTurmasBody").innerHTML = state.ultimoHtmlTurmas;
+            document.getElementById("contadorTurmas").textContent = state.ultimoContadorTurmas;
+          }
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function ocultarDiagnostico() {
+      document.getElementById("diagnosticoBox").classList.add("hidden");
+    }
+
+    function mostrarDiagnostico(tipo, msg) {
+      const box = document.getElementById("diagnosticoBox");
+      box.classList.remove("hidden");
+      if (tipo === "erro") {
+        box.className = "bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200 rounded-2xl p-4 text-xs font-medium shadow-sm flex items-center gap-3";
+        box.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0"></span><div>${msg}</div>`;
+      } else {
+        box.className = "bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/80 text-amber-900 dark:text-amber-200 rounded-2xl p-4 text-xs font-medium shadow-sm flex items-center gap-3";
+        box.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0"></span><div>${msg}</div>`;
+      }
+    }
+
+    function getChUc(cursoKey, ucKey) {
+      const exato = state.tabelaUcs.find(u => u.cursoKey === cursoKey && u.ucKey === ucKey);
+      if (exato) return exato.ch;
+      const geral = state.tabelaUcs.find(u => u.ucKey === ucKey);
+      return geral ? geral.ch : 0;
+    }
+
+    function getOrdemTabelaUcs(cursoKey, ucKey) {
+      const exato = state.tabelaUcs.find(u => u.cursoKey === cursoKey && u.ucKey === ucKey);
+      if (exato && typeof exato.ordem === "number") return exato.ordem;
+      const geral = state.tabelaUcs.find(u => u.ucKey === ucKey);
+      return geral && typeof geral.ordem === "number" ? geral.ordem : Number.MAX_SAFE_INTEGER;
+    }
+
+    function getFinanceiro(cursoKey) {
+      const item = state.tabelaValores.find(v => v.cursoKey === cursoKey);
+      if (!item || !item.chTotal) return { valorTotal: 0, chTotal: 0, valorHora: 0 };
+      return {
+        valorTotal: item.valorTotal,
+        chTotal: item.chTotal,
+        valorHora: item.valorTotal / item.chTotal
+      };
+    }
+
+    function popularCursos() {
+      const mapa = new Map();
+      state.baseGeral.forEach(r => {
+        if (!mapa.has(r.cursoKey)) mapa.set(r.cursoKey, r.curso);
+      });
+      const lista = Array.from(mapa.entries()).sort((a, b) => cmpTextoAsc(a[1], b[1]));
+
+      const select = document.getElementById("cursoSelect");
+      select.innerHTML = lista.map(([k, nome]) => `<option value="${k}">${nome}</option>`).join("");
+      document.getElementById("cursoWrapper").classList.remove("hidden");
+      document.getElementById("cursoWrapper").classList.add("flex");
+
+      selecionarCurso(lista[0]?.[0] || "");
+    }
+
+    function selecionarCurso(key) {
+      state.ucsMarcadas.clear();
+      state.turmaEscolhidaPorUc = {};
+      state.parcelaPorEtapa = {};
+      state.buscaUc = "";
+      state.buscaTurma = "";
+      document.getElementById("buscaUcInput").value = "";
+      document.getElementById("buscaTurmaInput").value = "";
+
+      if (!key) {
+        state.cursoKey = "";
+        state.cursoNome = "";
+        mostrarDiagnostico("erro", "Nenhum curso selecionado ou curso inexistente.");
+        renderSelecaoEsquerda();
+        renderTurmasDireita();
+        renderValidadorSelecao();
+        renderResumo();
+        renderFinanceiroDireto();
+        return;
+      }
+
+      const linhasCurso = state.baseGeral.filter(r => r.cursoKey === key);
+      if (!linhasCurso.length) {
+        state.cursoKey = key;
+        state.cursoNome = key;
+        mostrarDiagnostico("erro", "Curso não encontrado ou sem unidades curriculares associadas.");
+        renderSelecaoEsquerda();
+        renderTurmasDireita();
+        renderValidadorSelecao();
+        renderResumo();
+        renderFinanceiroDireto();
+        return;
+      }
+
+      state.cursoKey = key;
+      const opt = document.querySelector(`#cursoSelect option[value="${CSS.escape(key)}"]`);
+      state.cursoNome = opt ? opt.textContent : linhasCurso[0].curso;
+
+      renderSelecaoEsquerda();
+      renderTurmasDireita();
+      renderValidadorSelecao();
+      renderResumo();
+      renderFinanceiroDireto();
+    }
+
+    function novoAtendimento() {
+      state.ucsMarcadas.clear();
+      state.turmaEscolhidaPorUc = {};
+      state.parcelaPorEtapa = {};
+      state.buscaUc = "";
+      state.buscaTurma = "";
+      document.getElementById("buscaUcInput").value = "";
+      document.getElementById("buscaTurmaInput").value = "";
+      document.getElementById("nomeAlunoInput").value = "";
+      document.getElementById("dataParcelaInput").value = "";
+      document.getElementById("numeroContratoInput").value = "";
+      document.getElementById("avisoRematriculaCheck").checked = false;
+      renderSelecaoEsquerda();
+      renderTurmasDireita();
+      renderValidadorSelecao();
+      renderResumo();
+      renderFinanceiroDireto();
+    }
+
+    function getUcsDoCurso() {
+      const linhasCurso = state.baseGeral.filter(r => r.cursoKey === state.cursoKey);
+      const hoje = hojeDia();
+      const pisoInicio = addDias(hoje, -35);
+      const pisoLimite = addDias(hoje, -7);
+
+      const ucsMap = new Map();
+      linhasCurso.forEach((r, idxBase) => {
+        const valida = (!r.limite || r.limite >= pisoLimite) && (!r.inicio || r.inicio >= pisoInicio);
+        const msIni = r.inicio ? r.inicio.getTime() : Number.MAX_SAFE_INTEGER;
+
+        if (!ucsMap.has(r.ucKey)) {
+          ucsMap.set(r.ucKey, {
+            ucKey: r.ucKey,
+            uc: r.uc,
+            ucCodigo: r.ucCodigo,
+            etapa: r.etapa,
+            modulo: r.modulo,
+            ordemTabelaUcs: getOrdemTabelaUcs(state.cursoKey, r.ucKey),
+            ordemFallbackBase: idxBase,
+            menorInicioValido: valida ? msIni : Number.MAX_SAFE_INTEGER,
+            menorInicioGeral: msIni
+          });
+        } else {
+          const item = ucsMap.get(r.ucKey);
+          if (valida && msIni < item.menorInicioValido) {
+            item.menorInicioValido = msIni;
+          }
+          if (msIni < item.menorInicioGeral) {
+            item.menorInicioGeral = msIni;
+          }
+        }
+      });
+
+      return Array.from(ucsMap.values()).sort((a, b) => {
+        if (a.ordemTabelaUcs !== b.ordemTabelaUcs) {
+          return a.ordemTabelaUcs - b.ordemTabelaUcs;
+        }
+        return a.ordemFallbackBase - b.ordemFallbackBase;
+      });
+    }
+
+    async function copiarUcsSelecionadasTabela01() {
+      const todasUcs = getUcsDoCurso();
+      const marcadas = todasUcs.filter(u => state.ucsMarcadas.has(u.ucKey));
+      if (!marcadas.length) return;
+
+      const texto = marcadas.map(u => u.uc).join("\n");
+      const btn = document.getElementById("copiarUcsBtn");
+      try {
+        await navigator.clipboard.writeText(texto);
+      } catch {
+        const tmp = document.createElement("textarea");
+        tmp.value = texto;
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand("copy");
+        document.body.removeChild(tmp);
+      }
+      btn.textContent = "UCs copiadas!";
+      setTimeout(() => { btn.textContent = "Copiar UCs"; }, 1500);
+    }
+
+    async function copiarTurmasSelecionadasTabela02() {
+      const escolhidos = Object.entries(state.turmaEscolhidaPorUc)
+        .filter(([ucKey]) => state.ucsMarcadas.has(ucKey))
+        .map(([, rowId]) => state.baseGeral.find(r => r.id === rowId))
+        .filter(Boolean)
+        .sort((a, b) =>
+          valorEtapaOrdem(a.etapa) - valorEtapaOrdem(b.etapa) ||
+          ((a.inicio?.getTime() ?? Number.MAX_SAFE_INTEGER) - (b.inicio?.getTime() ?? Number.MAX_SAFE_INTEGER)) ||
+          cmpCicloAsc(a.ciclo, b.ciclo)
+        );
+
+      if (!escolhidos.length) return;
+
+      const texto = escolhidos
+        .map(r => `${normStr(r.uc).replace(/\.+$/, "")} Início: ${fmtData(r.inicio)}.`)
+        .join("\n");
+
+      const btn = document.getElementById("copiarTurmasSelecionadasBtn");
+      try {
+        await navigator.clipboard.writeText(texto);
+      } catch {
+        const tmp = document.createElement("textarea");
+        tmp.value = texto;
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand("copy");
+        document.body.removeChild(tmp);
+      }
+      btn.textContent = "Seleções copiadas!";
+      setTimeout(() => { btn.textContent = "Copiar seleções"; }, 1500);
+    }
+
+    function renderValidadorSelecao() {
+      const box = document.getElementById("validadorSelecaoBox");
+      if (state.modo !== "secretaria") {
+        box.classList.add("hidden");
+        return;
+      }
+
+      const msgEl = document.getElementById("validadorSelecaoMsg");
+      const badgeEl = document.getElementById("validadorSelecaoBadge");
+
+      const totalMarcadas = state.ucsMarcadas.size;
+      if (totalMarcadas === 0) {
+        box.classList.add("hidden");
+        return;
+      }
+
+      const ucsDoCurso = getUcsDoCurso();
+      const mapCodigoUc = new Map(ucsDoCurso.map(u => [u.ucKey, u.ucCodigo]));
+
+      const ucsSemTurmaEscolhida = Array.from(state.ucsMarcadas).filter(
+        ucKey => state.turmaEscolhidaPorUc[ucKey] === undefined
+      );
+
+      const totalEscolhidas = totalMarcadas - ucsSemTurmaEscolhida.length;
+
+      if (ucsSemTurmaEscolhida.length > 0) {
+        const codigosFaltantes = ucsSemTurmaEscolhida
+          .map(k => mapCodigoUc.get(k) || extrairCodigoUc(k))
+          .join(", ");
+
+        box.classList.remove("hidden");
+        msgEl.innerHTML = `Atenção: você marcou <strong>${totalMarcadas}</strong> ${totalMarcadas === 1 ? "unidade curricular" : "unidades curriculares"} na primeira tabela, mas selecionou turma para <strong>${totalEscolhidas}</strong> na segunda. Falta escolher: <strong>${codigosFaltantes}</strong>.`;
+        badgeEl.textContent = `${totalEscolhidas} de ${totalMarcadas} selecionadas`;
+      } else {
+        box.classList.add("hidden");
+      }
+    }
+
+    function renderSelecaoEsquerda() {
+      const tbody = document.getElementById("tabelaSelecaoBody");
+      const todasUcs = getUcsDoCurso();
+      const termo = normKey(state.buscaUc);
+      const ucs = termo
+        ? todasUcs.filter(u => normKey(u.uc).includes(termo) || normKey(u.ucCodigo).includes(termo) || normKey(u.etapa).includes(termo))
+        : todasUcs;
+
+      document.getElementById("contadorUcs").textContent = `${todasUcs.length} UCs carregadas`;
+
+      if (!ucs.length) {
+        tbody.innerHTML = `<tr><td colspan="2" class="p-6 text-center text-slate-400">Nenhuma UC encontrada.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = ucs.map(item => {
+        const selecionada = state.ucsMarcadas.has(item.ucKey);
+        const rowClass = selecionada
+          ? "bg-indigo-50/90 dark:bg-indigo-950/60 text-indigo-950 dark:text-indigo-100 font-semibold ring-1 ring-inset ring-indigo-300 dark:ring-indigo-700 cursor-pointer"
+          : "hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-200 cursor-pointer";
+        return `
+          <tr data-uc="${item.ucKey}" class="linha-uc ${rowClass} transition-colors select-none">
+            <td class="py-2.5 px-2.5 whitespace-nowrap font-bold text-slate-500 dark:text-slate-400">${item.etapa}</td>
+            <td class="py-2.5 px-3 flex items-center justify-between gap-2">
+              <span class="leading-snug">${item.uc}</span>
+              ${selecionada ? '<span class="w-5 h-5 rounded-full bg-indigo-600 text-white font-bold text-[11px] flex items-center justify-center shrink-0">✓</span>' : ''}
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      tbody.querySelectorAll(".linha-uc").forEach(tr => {
+        tr.addEventListener("click", () => {
+          const k = tr.dataset.uc;
+          if (state.ucsMarcadas.has(k)) {
+            state.ucsMarcadas.delete(k);
+            delete state.turmaEscolhidaPorUc[k];
+          } else {
+            state.ucsMarcadas.add(k);
+          }
+          renderSelecaoEsquerda();
+          renderTurmasDireita();
+          renderValidadorSelecao();
+          renderResumo();
+          renderFinanceiroDireto();
+        });
+      });
+    }
+
+    function getTurmasFiltradasEOrdenadas() {
+      if (!state.cursoKey || !state.ucsMarcadas.size) return [];
+
+      const ucsValidasCurso = new Set(getUcsDoCurso().map(u => u.ucKey));
+      const ucsSelecionadasValidas = new Set(
+        Array.from(state.ucsMarcadas).filter(k => ucsValidasCurso.has(k))
+      );
+      if (!ucsSelecionadasValidas.size) return [];
+
+      const hoje = hojeDia();
+      const pisoInicio = addDias(hoje, -35);
+      const pisoLimite = addDias(hoje, -7);
+
+      return state.baseGeral
+        .filter(r => {
+          if (r.cursoKey !== state.cursoKey || !ucsSelecionadasValidas.has(r.ucKey)) return false;
+          if (r.limite && r.limite < pisoLimite) return false;
+          if (r.inicio && r.inicio < pisoInicio) return false;
+          return true;
+        })
+        .sort((a, b) =>
+          cmpCicloAsc(a.ciclo, b.ciclo) ||
+          ((a.inicio?.getTime() ?? Number.MAX_SAFE_INTEGER) - (b.inicio?.getTime() ?? Number.MAX_SAFE_INTEGER)) ||
+          cmpTextoAsc(a.etapa, b.etapa) ||
+          cmpTextoAsc(a.modulo, b.modulo)
+        );
+    }
+
+    function avaliarCombinacaoEtapa(escolhasEtapa, hoje) {
+      let custo = 0;
+      const turmasUnicas = new Set();
+      const regulares = [];
+      const pis = [];
+
+      let minRegInicioMs = Infinity;
+      let maxRegFimMs = -Infinity;
+
+      for (const r of escolhasEtapa) {
+        if (temNumeroTurmaValido(r.turma)) {
+          turmasUnicas.add(normStr(r.turma));
+        } else {
+          custo += 4800;
+          turmasUnicas.add(`SEM_TURMA_${r.ciclo}_${r.id}`);
+        }
+
+        if (r.limite && r.limite < hoje) {
+          custo += 2500;
+        }
+
+        if (isProjetoIntegrador(r.uc)) {
+          pis.push(r);
+        } else {
+          regulares.push(r);
+          if (r.inicio) {
+            const msIni = r.inicio.getTime();
+            if (msIni < minRegInicioMs) minRegInicioMs = msIni;
+            const msFim = r.fim ? r.fim.getTime() : msIni + 30 * 86400000;
+            if (msFim > maxRegFimMs) maxRegFimMs = msFim;
+          }
+        }
+      }
+
+      custo += turmasUnicas.size * 1500;
+
+      regulares.sort((a, b) => {
+        const modDiff = cmpTextoAsc(a.modulo, b.modulo);
+        if (modDiff !== 0) return modDiff;
+        return (a.inicio?.getTime() ?? Infinity) - (b.inicio?.getTime() ?? Infinity);
+      });
+
+      for (let i = 0; i < regulares.length; i++) {
+        const a = regulares[i];
+        const aIni = a.inicio;
+        const aFim = a.fim || (aIni ? addDias(aIni, 30) : null);
+
+        for (let j = i + 1; j < regulares.length; j++) {
+          const b = regulares[j];
+          const bIni = b.inicio;
+          const bFim = b.fim || (bIni ? addDias(bIni, 30) : null);
+          if (!aIni || !bIni || !aFim || !bFim) continue;
+
+          if (cmpTextoAsc(a.modulo, b.modulo) < 0 && bIni < aIni) {
+            custo += 3200;
+          }
+
+          const difInicio = Math.abs(diffDias(bIni, aIni));
+          if (difInicio === 0) {
+            custo += 6500;
+          } else {
+            const inicioMax = aIni > bIni ? aIni : bIni;
+            const fimMin = aFim < bFim ? aFim : bFim;
+            const diasSobreposicao = diffDias(fimMin, inicioMax);
+
+            if (diasSobreposicao > 10) {
+              custo += 3800 + (diasSobreposicao - 10) * 60;
+            } else if (diasSobreposicao > 0) {
+              custo += diasSobreposicao * 10;
+            }
+          }
+        }
+
+        if (i > 0 && aIni && regulares[i - 1].fim) {
+          const gap = diffDias(aIni, regulares[i - 1].fim);
+          if (gap > 14) {
+            custo += (gap - 14) * 18;
+          }
+        }
+      }
+
+      for (const pi of pis) {
+        const mesmoModulo = regulares.filter(reg => normKey(reg.modulo) === normKey(pi.modulo));
+        const pool = mesmoModulo.length ? mesmoModulo : regulares;
+
+        if (pool.length > 0) {
+          const compartilhaTurma = pool.some(reg => temNumeroTurmaValido(reg.turma) && reg.turma === pi.turma);
+          if (!compartilhaTurma) {
+            custo += 1200;
+          }
+
+          if (pi.inicio) {
+            const piIni = pi.inicio;
+            const piFim = pi.fim || addDias(piIni, 90);
+            const duracaoPi = Math.max(1, diffDias(piFim, piIni));
+
+            let diasEmParalelo = 0;
+            let menorDistInicio = Infinity;
+
+            for (const reg of pool) {
+              if (!reg.inicio) continue;
+              const regIni = reg.inicio;
+              const regFim = reg.fim || addDias(regIni, 30);
+
+              const distIni = Math.abs(diffDias(piIni, regIni));
+              if (distIni < menorDistInicio) menorDistInicio = distIni;
+
+              const ovStart = piIni > regIni ? piIni : regIni;
+              const ovEnd = piFim < regFim ? piFim : regFim;
+              const ov = diffDias(ovEnd, ovStart);
+              if (ov > 0) diasEmParalelo += ov;
+            }
+
+            if (diasEmParalelo <= 0) {
+              custo += 5500;
+            } else {
+              const cobertura = Math.min(1, diasEmParalelo / duracaoPi);
+              custo -= Math.round(cobertura * 1800);
+            }
+
+            if (menorDistInicio !== Infinity) {
+              custo += menorDistInicio * 14;
+            }
+          }
+        }
+      }
+
+      const refInicioMs = minRegInicioMs !== Infinity
+        ? minRegInicioMs
+        : (pis[0]?.inicio ? pis[0].inicio.getTime() : Infinity);
+
+      if (refInicioMs !== Infinity) {
+        const diasEspera = Math.max(0, diffDias(new Date(refInicioMs), hoje));
+        custo += diasEspera * 16;
+      }
+
+      if (minRegInicioMs !== Infinity && maxRegFimMs !== -Infinity) {
+        const duracaoReg = Math.max(0, Math.round((maxRegFimMs - minRegInicioMs) / 86400000));
+        custo += duracaoReg * 2.5;
+      }
+
+      return custo;
+    }
+
+    function sugerirGradeAutomatica() {
+      const turmas = getTurmasFiltradasEOrdenadas();
+      if (!turmas.length) return;
+      const hoje = hojeDia();
+
+      const ucsDoCurso = getUcsDoCurso();
+      const ucsMarcadasObjs = ucsDoCurso.filter(u => state.ucsMarcadas.has(u.ucKey));
+      if (!ucsMarcadasObjs.length) return;
+
+      const gruposPorEtapa = new Map();
+      ucsMarcadasObjs.forEach(u => {
+        const chaveEtapa = normKey(u.etapa || "ETAPA I");
+        if (!gruposPorEtapa.has(chaveEtapa)) {
+          gruposPorEtapa.set(chaveEtapa, []);
+        }
+        gruposPorEtapa.get(chaveEtapa).push(u);
+      });
+
+      const novaSelecao = {};
+      const BEAM_WIDTH = 150;
+
+      gruposPorEtapa.forEach(ucsDaEtapa => {
+        const ucsOrdenadas = [...ucsDaEtapa].sort((a, b) => {
+          const modDiff = cmpTextoAsc(a.modulo, b.modulo);
+          if (modDiff !== 0) return modDiff;
+          const piDiff = (isProjetoIntegrador(a.uc) ? 1 : 0) - (isProjetoIntegrador(b.uc) ? 1 : 0);
+          if (piDiff !== 0) return piDiff;
+          const dataA = a.menorInicioValido !== Number.MAX_SAFE_INTEGER ? a.menorInicioValido : a.menorInicioGeral;
+          const dataB = b.menorInicioValido !== Number.MAX_SAFE_INTEGER ? b.menorInicioValido : b.menorInicioGeral;
+          return dataA - dataB;
+        });
+
+        const listasCandidatas = ucsOrdenadas
+          .map(u => {
+            const todasOpcoes = turmas.filter(t => t.ucKey === u.ucKey);
+            const numeradas = todasOpcoes.filter(t => temNumeroTurmaValido(t.turma)).slice(0, 16);
+            const naoNumeradas = todasOpcoes.filter(t => !temNumeroTurmaValido(t.turma)).slice(0, 8);
+            return {
+              ucKey: u.ucKey,
+              opcoes: [...numeradas, ...naoNumeradas]
+            };
+          })
+          .filter(item => item.opcoes.length > 0);
+
+        if (!listasCandidatas.length) return;
+
+        let feixe = [{ escolhas: [], custo: 0 }];
+
+        for (const item of listasCandidatas) {
+          const proximoFeixe = [];
+          for (const estadoAtual of feixe) {
+            for (const opcao of item.opcoes) {
+              const novasEscolhas = [...estadoAtual.escolhas, opcao];
+              const novoCusto = avaliarCombinacaoEtapa(novasEscolhas, hoje);
+              proximoFeixe.push({ escolhas: novasEscolhas, custo: novoCusto });
+            }
+          }
+          proximoFeixe.sort((a, b) => a.custo - b.custo);
+          feixe = proximoFeixe.slice(0, BEAM_WIDTH);
+        }
+
+        const melhorDaEtapa = feixe[0];
+        if (melhorDaEtapa) {
+          melhorDaEtapa.escolhas.forEach(r => {
+            novaSelecao[r.ucKey] = r.id;
+          });
+        }
+      });
+
+      state.turmaEscolhidaPorUc = novaSelecao;
+
+      renderTurmasDireita();
+      renderValidadorSelecao();
+      renderResumo();
+    }
+
+    function classeDataInicio(inicio) {
+      if (!(inicio instanceof Date) || isNaN(inicio.getTime())) return "text-amber-700 dark:text-amber-400 font-semibold";
+      const hoje = hojeDia();
+      if (inicio < hoje) return "data-passada";
+      const dias = diffDias(inicio, hoje);
+      if (dias >= 0 && dias <= 14) return "data-proxima";
+      return "text-slate-700 dark:text-slate-200";
+    }
+
+    function renderTurmasDireita() {
+      const tbody = document.getElementById("tabelaTurmasBody");
+      const contadorEl = document.getElementById("contadorTurmas");
+
+      if (!state.cursoKey) {
+        contadorEl.textContent = "0 turmas";
+        tbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-red-600 dark:text-red-400 font-medium">Selecione um curso antes de executar a consulta.</td></tr>`;
+        return;
+      }
+
+      if (!state.ucsMarcadas.size) {
+        contadorEl.textContent = "0 turmas";
+        tbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-slate-400 dark:text-slate-500">Clique em uma ou mais Unidades Curriculares à esquerda para consultar as turmas.</td></tr>`;
+        return;
+      }
+
+      let turmas = getTurmasFiltradasEOrdenadas();
+      const termo = normKey(state.buscaTurma);
+      if (termo) {
+        turmas = turmas.filter(r =>
+          normKey(r.turma).includes(termo) ||
+          normKey(r.ciclo).includes(termo) ||
+          normKey(r.ucCodigo).includes(termo) ||
+          normKey(r.uc).includes(termo) ||
+          normKey(r.etapa).includes(termo)
+        );
+      }
+
+      contadorEl.textContent = `${turmas.length} turmas`;
+
+      if (!turmas.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-slate-500 dark:text-slate-400">Nenhuma turma encontrada para os filtros aplicados.</td></tr>`;
+        return;
+      }
+
+      const hoje = hojeDia();
+
+      const html = turmas.map(row => {
+        const escolhida = state.turmaEscolhidaPorUc[row.ucKey] === row.id;
+        const trClass = escolhida
+          ? "bg-emerald-100/90 dark:bg-emerald-900/55 ring-1 ring-inset ring-emerald-500/70 dark:ring-emerald-500/60 cursor-pointer"
+          : "hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer";
+
+        const cicloInvalido = !parseCiclo(row.ciclo).valido && row.ciclo !== "—";
+        const cicloClass = cicloInvalido ? "text-amber-700 dark:text-amber-400 font-semibold" : "text-slate-700 dark:text-slate-300";
+        const limiteVencido = row.limite && row.limite < hoje;
+        const limiteClass = limiteVencido ? "text-amber-700 dark:text-amber-400 font-semibold" : "text-slate-700 dark:text-slate-300";
+        const turmaSemNumero = !temNumeroTurmaValido(row.turma);
+        const turmaClass = turmaSemNumero
+          ? "text-slate-400 dark:text-slate-500 italic font-normal"
+          : "font-bold text-slate-900 dark:text-white";
+
+        return `
+          <tr data-row-id="${row.id}" data-uc-key="${row.ucKey}" class="linha-turma ${trClass} transition-colors">
+            <td class="py-2 px-1.5 whitespace-nowrap font-medium text-slate-700 dark:text-slate-300">${row.curso}</td>
+            <td class="py-2 px-1.5 whitespace-nowrap ${cicloClass}">${row.ciclo}</td>
+            <td class="py-2 px-1.5 whitespace-nowrap text-center text-slate-700 dark:text-slate-300">${row.etapa}</td>
+            <td class="py-2 px-1.5 whitespace-nowrap text-center text-slate-700 dark:text-slate-300">${row.modulo}</td>
+            <td class="py-2 px-1.5 whitespace-nowrap ${turmaClass}">${row.turma}</td>
+            <td class="py-2 px-2 font-semibold text-indigo-700 dark:text-sky-300 leading-snug">${row.uc}</td>
+            <td class="py-2 px-1.5 whitespace-nowrap ${classeDataInicio(row.inicio)}">${fmtData(row.inicio)}</td>
+            <td class="py-2 px-1.5 whitespace-nowrap text-slate-700 dark:text-slate-300">${fmtData(row.fim)}</td>
+            <td class="py-2 px-1.5 whitespace-nowrap ${limiteClass}">${fmtData(row.limite)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      tbody.innerHTML = html;
+      state.ultimoHtmlTurmas = html;
+      state.ultimoContadorTurmas = contadorEl.textContent;
+
+      tbody.querySelectorAll(".linha-turma").forEach(tr => {
+        tr.addEventListener("click", () => {
+          const ucKey = tr.dataset.ucKey;
+          const rowId = Number(tr.dataset.rowId);
+          if (state.turmaEscolhidaPorUc[ucKey] === rowId) {
+            delete state.turmaEscolhidaPorUc[ucKey];
+          } else {
+            state.turmaEscolhidaPorUc[ucKey] = rowId;
+          }
+          renderTurmasDireita();
+          renderValidadorSelecao();
+          renderResumo();
+        });
+      });
+    }
+
+    function calcularPlanoEtapa(chaveEtapa, valorFinal) {
+      if (valorFinal <= 0) {
+        return { opcoes: [], qtdParcelas: 1, valorParcela: 0, isAVista: true };
+      }
+
+      const isAbaixo200 = valorFinal < 200;
+      const opcoes = [];
+
+      if (isAbaixo200) {
+        opcoes.push(1);
+      } else {
+        const maxParcelas = Math.max(2, Math.floor(valorFinal / 100));
+        for (let i = 2; i <= maxParcelas; i++) {
+          opcoes.push(i);
+        }
+      }
+
+      let escolhida = state.parcelaPorEtapa[chaveEtapa];
+      if (!escolhida || !opcoes.includes(escolhida)) {
+        escolhida = opcoes[opcoes.length - 1];
+        state.parcelaPorEtapa[chaveEtapa] = escolhida;
+      }
+
+      return {
+        opcoes,
+        qtdParcelas: escolhida,
+        valorParcela: valorFinal / escolhida,
+        isAVista: escolhida === 1
+      };
+    }
+
+    function agruparItensPorEtapa(listaItens) {
+      const gruposMap = new Map();
+      listaItens.forEach(row => {
+        const chaveEtapa = normKey(row.etapa || "ETAPA I");
+        if (!gruposMap.has(chaveEtapa)) {
+          gruposMap.set(chaveEtapa, {
+            chaveEtapa,
+            etapaRaw: row.etapa,
+            itens: []
+          });
+        }
+        gruposMap.get(chaveEtapa).itens.push(row);
+      });
+
+      return Array.from(gruposMap.values()).sort(
+        (a, b) => valorEtapaOrdem(a.etapaRaw) - valorEtapaOrdem(b.etapaRaw)
+      );
+    }
+
+    function gerarHtmlCardsFinanceiroEtapas(etapasOrdenadas, fin, descontoPct, mostrarTurmaRef) {
+      return etapasOrdenadas.map(grupo => {
+        const chEtapa = grupo.itens.reduce((acc, r) => acc + getChUc(state.cursoKey, r.ucKey), 0);
+        const valorBrutoEtapa = chEtapa * fin.valorHora;
+        const valorFinalEtapa = valorBrutoEtapa * (1 - descontoPct / 100);
+        const plano = calcularPlanoEtapa(grupo.chaveEtapa, valorFinalEtapa);
+        const maiorTurma = mostrarTurmaRef ? obterMaiorTurma(grupo.itens.map(i => i.turma || "")) : "";
+
+        const botoesParcelas = valorFinalEtapa <= 0
+          ? `<div class="col-span-full text-slate-400">Sem valor calculado para esta etapa.</div>`
+          : plano.opcoes.map(qtd => {
+              const valParc = valorFinalEtapa / qtd;
+              const ativa = qtd === plano.qtdParcelas;
+              const cls = ativa
+                ? "bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-300 dark:ring-emerald-700 shadow-sm cursor-pointer"
+                : "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-emerald-400 dark:hover:border-emerald-500 text-slate-800 dark:text-slate-100 cursor-pointer";
+              const valCls = ativa ? "text-white" : "text-emerald-700 dark:text-emerald-300";
+              const rotulo = qtd === 1 ? "1x (À vista)" : `${qtd}x`;
+
+              return `
+                <button type="button" data-etapa-key="${grupo.chaveEtapa}" data-parcelas="${qtd}"
+                  class="btn-parcela-etapa border rounded-xl px-3 py-2 flex items-center justify-between transition-all ${cls}">
+                  <span class="font-bold">${rotulo}</span>
+                  <span class="font-semibold ${valCls}">${fmtMoeda(valParc)}</span>
+                </button>
+              `;
+            }).join("");
+
+        const regraInfo = valorFinalEtapa < 200
+          ? "Valor abaixo de R$ 200,00: pagamento somente à vista (1x)."
+          : "Parcelamento disponível a partir de 2x (parcela mínima de R$ 100,00).";
+
+        const listaUcsEtapa = grupo.itens
+          .map(i => `${i.ucCodigo} (${getChUc(state.cursoKey, i.ucKey)}h)`)
+          .join(" • ");
+
+        return `
+          <div class="bg-white dark:bg-slate-900 border border-emerald-200/80 dark:border-emerald-900/60 rounded-xl p-4 space-y-3 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-extrabold uppercase px-2.5 py-0.5 rounded-lg bg-emerald-100 dark:bg-emerald-900/70 text-emerald-900 dark:text-emerald-200">
+                  ${formatarLabelEtapaCurto(grupo.etapaRaw)}
+                </span>
+                ${mostrarTurmaRef && maiorTurma !== "[TURMA]"
+                  ? `<span class="text-xs text-slate-500 dark:text-slate-400">Turma ref.: <strong class="text-slate-800 dark:text-slate-100">${maiorTurma}</strong></span>`
+                  : ""}
+              </div>
+
+              <div class="flex flex-wrap items-center gap-4 text-xs">
+                <span class="text-slate-600 dark:text-slate-400">CH: <strong class="text-slate-900 dark:text-white">${chEtapa}h</strong></span>
+                <span class="text-slate-600 dark:text-slate-400">Bruto: <strong class="text-slate-700 dark:text-slate-300">${fmtMoeda(valorBrutoEtapa)}</strong></span>
+                <span class="text-slate-600 dark:text-slate-400">Total etapa: <strong class="text-emerald-700 dark:text-emerald-300">${fmtMoeda(valorFinalEtapa)}</strong></span>
+              </div>
+            </div>
+
+            <div class="text-[11px] font-medium text-slate-600 dark:text-slate-300">${listaUcsEtapa}</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">${regraInfo}</div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 text-xs">
+              ${botoesParcelas}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function vincularEventosParcelas(container) {
+      container.querySelectorAll(".btn-parcela-etapa").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const etapaKey = btn.dataset.etapaKey;
+          const qtd = Number(btn.dataset.parcelas);
+          state.parcelaPorEtapa[etapaKey] = qtd;
+          renderResumo();
+          renderFinanceiroDireto();
+        });
+      });
+    }
+
+    function renderFinanceiroPorEtapa(etapasOrdenadas, fin, descontoPct) {
+      const container = document.getElementById("financeiroEtapasContainer");
+      container.innerHTML = gerarHtmlCardsFinanceiroEtapas(etapasOrdenadas, fin, descontoPct, true);
+      vincularEventosParcelas(container);
+    }
+
+    function renderFinanceiroDireto() {
+      if (state.modo !== "financeiro" || !state.cursoKey) return;
+
+      const fin = getFinanceiro(state.cursoKey);
+      document.getElementById("infoFinanceiraCursoDireto").textContent =
+        `Curso: ${state.cursoNome} • Valor total curso: ${fmtMoeda(fin.valorTotal)} • CH total curso: ${fin.chTotal}h • Valor/hora: ${fmtMoeda(fin.valorHora)}/h`;
+
+      const vazioEl = document.getElementById("financeiroDiretoVazio");
+      const conteudoEl = document.getElementById("financeiroDiretoConteudo");
+
+      const ucsDoCurso = getUcsDoCurso();
+      const ucsSelecionadasObjs = ucsDoCurso.filter(u => state.ucsMarcadas.has(u.ucKey));
+
+      if (!ucsSelecionadasObjs.length) {
+        vazioEl.classList.remove("hidden");
+        conteudoEl.classList.add("hidden");
+        return;
+      }
+
+      vazioEl.classList.add("hidden");
+      conteudoEl.classList.remove("hidden");
+
+      const chSoma = ucsSelecionadasObjs.reduce((acc, u) => acc + getChUc(state.cursoKey, u.ucKey), 0);
+      const valorBruto = chSoma * fin.valorHora;
+      const descontoPct = getPercentualDesconto();
+      const valorFinal = valorBruto * (1 - descontoPct / 100);
+
+      document.getElementById("finDirQtdUcs").textContent = ucsSelecionadasObjs.length;
+      document.getElementById("finDirChTotal").textContent = `${chSoma}h`;
+      document.getElementById("finDirValorBruto").textContent = fmtMoeda(valorBruto);
+      document.getElementById("finDirValorFinalLabel").textContent =
+        descontoPct > 0 ? `Valor Total (${descontoPct}% desc.)` : "Valor Total Geral";
+      document.getElementById("finDirValorFinal").textContent = fmtMoeda(valorFinal);
+
+      const etapasOrdenadas = agruparItensPorEtapa(ucsSelecionadasObjs);
+      const container = document.getElementById("financeiroDiretoEtapasContainer");
+      container.innerHTML = gerarHtmlCardsFinanceiroEtapas(etapasOrdenadas, fin, descontoPct, false);
+      vincularEventosParcelas(container);
+    }
+
+    function montarAvisoRematricula(etapasOrdenadas) {
+      const ativo = document.getElementById("avisoRematriculaCheck").checked;
+      if (!ativo || !etapasOrdenadas.length) return "";
+
+      const ordens = etapasOrdenadas.map(g => valorEtapaOrdem(g.etapaRaw));
+      const temEtapa1 = ordens.includes(1);
+      const temEtapa2 = ordens.includes(2);
+
+      if (temEtapa1 && temEtapa2) return "";
+
+      if (temEtapa2 && !temEtapa1) {
+        return "\n\nOBS: Ao concluir a etapa II, você deverá abrir nova solicitação para a etapa I, requerendo a sua rematrícula.";
+      }
+
+      return "\n\nOBS: Ao concluir a etapa I, você deverá abrir nova solicitação para a etapa II, requerendo a sua rematrícula.";
+    }
+
+    function formatarBlocosPorTurmaDaEtapa(itensOrdenados) {
+      const gruposTurmaMap = new Map();
+
+      itensOrdenados.forEach(r => {
+        const turmaLabel = temNumeroTurmaValido(r.turma) ? normStr(r.turma) : "[TURMA]";
+        const chaveTurma = normKey(turmaLabel);
+        if (!gruposTurmaMap.has(chaveTurma)) {
+          gruposTurmaMap.set(chaveTurma, {
+            turmaLabel,
+            menorInicio: r.inicio ? r.inicio.getTime() : Number.MAX_SAFE_INTEGER,
+            itens: []
+          });
+        }
+        const g = gruposTurmaMap.get(chaveTurma);
+        g.itens.push(r);
+        if (r.inicio && r.inicio.getTime() < g.menorInicio) {
+          g.menorInicio = r.inicio.getTime();
+        }
+      });
+
+      const gruposTurmaOrdenados = Array.from(gruposTurmaMap.values()).sort(
+        (a, b) => a.menorInicio - b.menorInicio
+      );
+
+      return gruposTurmaOrdenados.map(gt => {
+        const linhasUcs = gt.itens.map(r => {
+          const ucTexto = normStr(r.uc).replace(/\.+$/, "");
+          return `${ucTexto}. Início: ${fmtData(r.inicio)} - Fim: ${fmtData(r.fim)}.`;
+        }).join("\n");
+
+        return `Turma: ${gt.turmaLabel}.\n${linhasUcs}`;
+      }).join("\n\n");
+    }
+
+    function montarTextoInstitucional(escolhidos, etapasOrdenadas, fin, descontoPct) {
+      const nomeAluno = normStr(document.getElementById("nomeAlunoInput").value) || "[NOME ALUNO]";
+      const numeroContrato = normStr(document.getElementById("numeroContratoInput").value) || "660XXXXX";
+      const dataParcelaRaw = normStr(document.getElementById("dataParcelaInput").value);
+      const dataParcelaLower = dataParcelaRaw || "xx/xx";
+      const dataParcelaUpper = dataParcelaRaw || "XX/XX";
+
+      const isUnicaUnidade = escolhidos.length === 1;
+      const fraseDisponibilizacao = isUnicaUnidade
+        ? "Informamos que realizamos a sua rematrícula e a unidade curricular será disponibilizada na seguinte data:"
+        : "Informamos que realizamos a sua rematrícula e as unidades curriculares serão disponibilizadas nas seguintes datas:";
+
+      const fraseRessalva = isUnicaUnidade
+        ? "Ressaltamos que a unidade curricular estará disponibilizada somente a partir da data de início informada anteriormente."
+        : "Ressaltamos que as unidades curriculares estarão disponibilizadas somente a partir das datas de início informadas anteriormente.";
+
+      const blocosEtapas = etapasOrdenadas.map(grupo => {
+        const itensOrdenados = [...grupo.itens].sort(
+          (a, b) =>
+            ((a.inicio?.getTime() ?? Number.MAX_SAFE_INTEGER) - (b.inicio?.getTime() ?? Number.MAX_SAFE_INTEGER)) ||
+            ((a.fim?.getTime() ?? Number.MAX_SAFE_INTEGER) - (b.fim?.getTime() ?? Number.MAX_SAFE_INTEGER))
+        );
+
+        const turmasUnicas = Array.from(
+          new Set(itensOrdenados.map(i => normStr(i.turma)).filter(t => temNumeroTurmaValido(t)))
+        );
+        const maiorTurma = obterMaiorTurma(turmasUnicas);
+        const corpoTurmasEtapa = formatarBlocosPorTurmaDaEtapa(itensOrdenados);
+
+        if (!state.financeiroVisivel) {
+          const blocoModeloEtapa = `\n\nO plano de pagamento da turma ${maiorTurma} será de 1 + X parcelas de R$ xxx e será disponibilizado após o pagamento da primeira parcela de confirmação em ${dataParcelaLower}. Após o pagamento, o contrato para aceite e as parcelas restantes ficarão disponíveis no Portal do aluno.\n\nO plano de pagamento da sua rematrícula será de 1x de R$ XXx. A matrícula será confirmada mediante o pagamento da parcela com vencimento em ${dataParcelaUpper}.\nO contrato já está disponível para aceite sob o número ${numeroContrato}.`;
+          return `${formatarTituloEtapa(grupo.etapaRaw)}\n${corpoTurmasEtapa}${blocoModeloEtapa}`;
+        }
+
+        const chEtapa = itensOrdenados.reduce((acc, r) => acc + getChUc(state.cursoKey, r.ucKey), 0);
+        const valorBrutoEtapa = chEtapa * fin.valorHora;
+        const valorFinalEtapa = valorBrutoEtapa * (1 - descontoPct / 100);
+        const plano = calcularPlanoEtapa(grupo.chaveEtapa, valorFinalEtapa);
+
+        let blocoPagamento = "";
+        if (plano.isAVista) {
+          blocoPagamento = `\n\nO plano de pagamento da sua rematrícula será de 1x de ${fmtMoeda(valorFinalEtapa)}. A matrícula será confirmada mediante o pagamento da parcela com vencimento em ${dataParcelaUpper}.\nO contrato já está disponível para aceite sob o número ${numeroContrato}.`;
+        } else {
+          blocoPagamento = `\n\nO plano de pagamento da turma ${maiorTurma} será de ${plano.qtdParcelas} parcelas de ${fmtMoeda(plano.valorParcela)} e será disponibilizado após o pagamento da primeira parcela de confirmação em ${dataParcelaLower}. Após o pagamento, o contrato para aceite e as parcelas restantes ficarão disponíveis no Portal do aluno.`;
+        }
+
+        return `${formatarTituloEtapa(grupo.etapaRaw)}\n${corpoTurmasEtapa}${blocoPagamento}`;
+      }).join("\n\n");
+
+      const blocoObsRematricula = montarAvisoRematricula(etapasOrdenadas);
+
+      return `NÃO RESPONDA ESTE E-MAIL
+
+Olá, ${nomeAluno}, esperamos que estejas bem!
+
+${fraseDisponibilizacao}
+
+${blocosEtapas}
+
+${fraseRessalva}${blocoObsRematricula}
+
+Segue em anexo um passo a passo ilustrativo para dar o aceite no contrato e acesso aos boletos.
+
+Conte conosco! Estamos à disposição sempre que precisar!
+Em caso de dúvidas ou necessidade de atendimento, entre em contato por um dos canais abaixo:
+4020-1606 (Capitais e Regiões Metropolitanas)
+0800 642 1606 (Demais localidades)
+WhatsApp: 0800 642 1606
+E-mail: relacionamentoead@senacrs.com.br.
+
+Horário de atendimento: de segunda a sexta-feira, das 8h às 18h (horário de Brasília). Sua opinião é muito importante para nós! Avalie o atendimento diretamente no seu protocolo, na aba "Avaliação de Satisfação".
+Ficaremos felizes em receber o seu feedback.`;
+    }
+
+    function detectarAlertasDatas(escolhidos, etapasOrdenadas) {
+      const alertas = [];
+      const hoje = hojeDia();
+
+      escolhidos.forEach(row => {
+        if (!row.inicio) {
+          alertas.push(`Registro sem data de início em <strong>${row.ucCodigo}</strong> (Turma ${row.turma}).`);
+        }
+        if (temRequisitoReal(row.requisito)) {
+          alertas.push(`Requisito em <strong>${row.ucCodigo}</strong>: ${row.requisito}`);
+        }
+        if (row.limite) {
+          const diasAteLimite = diffDias(row.limite, hoje);
+          if (diasAteLimite < 0) {
+            alertas.push(`Data limite ultrapassada em <strong>${row.ucCodigo}</strong> (${fmtData(row.limite)} — Turma ${row.turma}).`);
+          } else if (diasAteLimite === 0) {
+            alertas.push(`Urgência: data limite de <strong>${row.ucCodigo}</strong> vence <strong>HOJE</strong> (${fmtData(row.limite)} — Turma ${row.turma}).`);
+          } else if (diasAteLimite === 1) {
+            alertas.push(`Urgência: data limite de <strong>${row.ucCodigo}</strong> vence <strong>AMANHÃ</strong> (${fmtData(row.limite)} — Turma ${row.turma}).`);
+          }
+        }
+      });
+
+      const regulares = escolhidos.filter(r => !isProjetoIntegrador(r.uc) && r.inicio);
+      for (let i = 0; i < regulares.length; i++) {
+        const a = regulares[i];
+        const aFim = a.fim || addDias(a.inicio, 30);
+        for (let j = i + 1; j < regulares.length; j++) {
+          const b = regulares[j];
+          const bFim = b.fim || addDias(b.inicio, 30);
+          const inicioMax = a.inicio > b.inicio ? a.inicio : b.inicio;
+          const fimMin = aFim < bFim ? aFim : bFim;
+          const overlap = diffDias(fimMin, inicioMax);
+          if (diffDias(a.inicio, b.inicio) === 0) {
+            alertas.push(`Sobrecarga: <strong>${a.ucCodigo}</strong> e <strong>${b.ucCodigo}</strong> iniciam juntas em ${fmtData(a.inicio)}.`);
+          } else if (overlap > 10) {
+            alertas.push(`Sobreposição de <strong>${overlap} dias</strong> entre <strong>${a.ucCodigo}</strong> e <strong>${b.ucCodigo}</strong>.`);
+          }
+        }
+      }
+
+      return alertas;
+    }
+
+    function renderResumo() {
+      const section = document.getElementById("resumoSection");
+      if (state.modo !== "secretaria") {
+        section.classList.add("hidden");
+        return;
+      }
+
+      const escolhidos = Object.entries(state.turmaEscolhidaPorUc)
+        .filter(([ucKey]) => state.ucsMarcadas.has(ucKey))
+        .map(([, rowId]) => state.baseGeral.find(r => r.id === rowId))
+        .filter(Boolean)
+        .sort((a, b) =>
+          valorEtapaOrdem(a.etapa) - valorEtapaOrdem(b.etapa) ||
+          ((a.inicio?.getTime() ?? Number.MAX_SAFE_INTEGER) - (b.inicio?.getTime() ?? Number.MAX_SAFE_INTEGER)) ||
+          cmpCicloAsc(a.ciclo, b.ciclo)
+        );
+
+      if (!escolhidos.length) {
+        section.classList.add("hidden");
+        return;
+      }
+
+      section.classList.remove("hidden");
+
+      const fin = getFinanceiro(state.cursoKey);
+      document.getElementById("infoCursoResumo").textContent = `Curso: ${state.cursoNome}`;
+      document.getElementById("infoFinanceiraCurso").textContent =
+        `Valor total do curso: ${fmtMoeda(fin.valorTotal)} • CH total do curso: ${fin.chTotal}h • Valor/hora: ${fmtMoeda(fin.valorHora)}/h`;
+
+      const tbody = document.getElementById("tabelaResumoBody");
+      let chSoma = 0;
+      let valorBruto = 0;
+      const turmasUsadas = new Set();
+
+      tbody.innerHTML = escolhidos.map(row => {
+        const ch = getChUc(state.cursoKey, row.ucKey);
+        const valor = ch * fin.valorHora;
+        chSoma += ch;
+        valorBruto += valor;
+        if (temNumeroTurmaValido(row.turma)) turmasUsadas.add(row.turma);
+
+        const reqExibir = temRequisitoReal(row.requisito) ? row.requisito : "—";
+
+        return `
+          <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+            <td class="py-2.5 px-3 whitespace-nowrap font-bold text-slate-900 dark:text-white">${row.turma}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap ${classeDataInicio(row.inicio)}">${fmtData(row.inicio)}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap text-slate-700 dark:text-slate-300">${fmtData(row.fim)}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap text-slate-700 dark:text-slate-300">${fmtData(row.limite)}</td>
+            <td class="py-2.5 px-3 text-slate-800 dark:text-slate-200">${row.uc}</td>
+            <td class="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-white">${ch}h</td>
+            <td class="py-2.5 px-3 text-slate-600 dark:text-slate-400">${reqExibir}</td>
+          </tr>
+        `;
+      }).join("");
+
+      const descontoPct = getPercentualDesconto();
+      const valorFinal = valorBruto * (1 - descontoPct / 100);
+
+      document.getElementById("resumoQtdUcs").textContent = escolhidos.length;
+      document.getElementById("resumoQtdTurmas").textContent = turmasUsadas.size;
+      document.getElementById("resumoChBadge").textContent = `${chSoma}h`;
+
+      document.getElementById("finChTotal").textContent = `${chSoma}h`;
+      document.getElementById("finValorBruto").textContent = fmtMoeda(valorBruto);
+      document.getElementById("finValorFinalLabel").textContent =
+        descontoPct > 0 ? `Valor Total Geral (${descontoPct}% desc.)` : "Valor Total Geral";
+      document.getElementById("finValorFinal").textContent = fmtMoeda(valorFinal);
+
+      const etapasOrdenadas = agruparItensPorEtapa(escolhidos);
+      renderFinanceiroPorEtapa(etapasOrdenadas, fin, descontoPct);
+
+      const alertas = detectarAlertasDatas(escolhidos, etapasOrdenadas);
+      const alertasEl = document.getElementById("alertasResumo");
+      if (alertas.length) {
+        alertasEl.classList.remove("hidden");
+        alertasEl.innerHTML = alertas.map(a =>
+          `<div class="bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-200 rounded-xl px-3.5 py-2">${a}</div>`
+        ).join("");
+      } else {
+        alertasEl.classList.add("hidden");
+        alertasEl.innerHTML = "";
+      }
+
+      document.getElementById("textoResposta").value = montarTextoInstitucional(
+        escolhidos,
+        etapasOrdenadas,
+        fin,
+        descontoPct
+      );
+    }
+
+    // =========================================================
+    // CÓPIA COM VALIDADOR DE PLACEHOLDERS + HISTÓRICO DA SESSÃO
+    // =========================================================
+    function detectarPlaceholdersNoTexto(texto) {
+      const encontrados = [];
+      if (texto.includes("[NOME ALUNO]")) {
+        encontrados.push("[NOME ALUNO]");
+      }
+      if (state.financeiroVisivel) {
+        if (/\bxx\/xx\b/i.test(texto)) encontrados.push("xx/xx");
+        if (texto.includes("660XXXXX")) encontrados.push("660XXXXX");
+      }
+      return encontrados;
+    }
+
+    function registrarNoHistorico(texto) {
+      const nome = normStr(document.getElementById("nomeAlunoInput").value) || "Aluno sem nome";
+      const item = {
+        id: Date.now(),
+        hora: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+        aluno: nome,
+        curso: state.cursoNome,
+        texto
+      };
+      state.historicoSessao.unshift(item);
+      if (state.historicoSessao.length > 5) state.historicoSessao.pop();
+      renderHistorico();
+    }
+
+    function renderHistorico() {
+      document.getElementById("historicoCountBadge").textContent = state.historicoSessao.length;
+      const lista = document.getElementById("historicoLista");
+
+      if (!state.historicoSessao.length) {
+        lista.innerHTML = `<div class="col-span-full text-slate-400 py-3">Nenhum texto copiado nesta sessão ainda.</div>`;
+        return;
+      }
+
+      lista.innerHTML = state.historicoSessao.map(item => `
+        <div class="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl p-3 flex flex-col justify-between gap-2">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <strong class="text-slate-900 dark:text-white truncate">${item.aluno}</strong>
+              <span class="text-[10px] text-slate-400 shrink-0">${item.hora}</span>
+            </div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">${item.curso}</div>
+          </div>
+          <button type="button" data-hist-id="${item.id}" class="btn-copiar-hist w-full text-[11px] font-bold bg-white dark:bg-slate-900 hover:bg-sky-50 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100 py-1 rounded-lg transition">
+            Copiar novamente
+          </button>
+        </div>
+      `).join("");
+
+      lista.querySelectorAll(".btn-copiar-hist").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const found = state.historicoSessao.find(h => h.id === Number(btn.dataset.histId));
+          if (!found) return;
+          try {
+            await navigator.clipboard.writeText(found.texto);
+            const old = btn.textContent;
+            btn.textContent = "Copiado!";
+            setTimeout(() => { btn.textContent = old; }, 1200);
+          } catch {}
+        });
+      });
+    }
+
+    async function executarCopiaTexto() {
+      const area = document.getElementById("textoResposta");
+      const btn = document.getElementById("copiarBtn");
+      try {
+        await navigator.clipboard.writeText(area.value);
+      } catch {
+        area.select();
+        document.execCommand("copy");
+      }
+      registrarNoHistorico(area.value);
+      btn.textContent = "Copiado!";
+      setTimeout(() => { btn.textContent = "Copiar texto"; }, 1500);
+    }
+
+    function tentarCopiarTexto() {
+      const texto = document.getElementById("textoResposta").value;
+      if (!texto) return;
+
+      const placeholders = detectarPlaceholdersNoTexto(texto);
+      if (placeholders.length) {
+        document.getElementById("placeholderModalMsg").innerHTML =
+          `O texto ainda contém campo não preenchido: <strong>${placeholders.join(", ")}</strong>. Deseja copiar mesmo assim?`;
+        document.getElementById("placeholderModal").classList.remove("hidden");
+      } else {
+        executarCopiaTexto();
+      }
+    }
+
+    async function copiarResumoTabela() {
+      const escolhidos = Object.entries(state.turmaEscolhidaPorUc)
+        .filter(([ucKey]) => state.ucsMarcadas.has(ucKey))
+        .map(([, rowId]) => state.baseGeral.find(r => r.id === rowId))
+        .filter(Boolean)
+        .sort((a, b) =>
+          valorEtapaOrdem(a.etapa) - valorEtapaOrdem(b.etapa) ||
+          ((a.inicio?.getTime() ?? Number.MAX_SAFE_INTEGER) - (b.inicio?.getTime() ?? Number.MAX_SAFE_INTEGER))
+        );
+
+      if (!escolhidos.length) return;
+
+      const cabecalho = ["TURMA", "INICIO", "FIM", "LIMITE", "UNIDADE CURRICULAR", "CH", "REQUISITO"].join("\t");
+      const linhas = escolhidos.map(r => [
+        r.turma,
+        fmtData(r.inicio),
+        fmtData(r.fim),
+        fmtData(r.limite),
+        r.uc,
+        `${getChUc(state.cursoKey, r.ucKey)}h`,
+        temRequisitoReal(r.requisito) ? r.requisito : "—"
+      ].join("\t"));
+
+      const tsv = [cabecalho, ...linhas].join("\n");
+      const btn = document.getElementById("copiarTabelaBtn");
+      try {
+        await navigator.clipboard.writeText(tsv);
+        btn.textContent = "Tabela copiada!";
+        setTimeout(() => { btn.textContent = "Copiar resumo (tabela)"; }, 1500);
+      } catch {}
+    }
+
+    // =========================================================
+    // INICIALIZAÇÃO E EVENTOS
+    // =========================================================
+    inicializarAcessibilidade();
+    inicializarDataConsulta();
+    renderHistorico();
+
+    carregarCachePlanilha().then(cache => {
+      if (cache && cache.baseGeral && cache.baseGeral.length) {
+        aplicarBaseNaInterface(cache);
+      }
+    });
+
+    window.addEventListener("beforeunload", (e) => {
+      if (state.ucsMarcadas.size > 0) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "c") {
+        const resumoVisivel = !document.getElementById("resumoSection").classList.contains("hidden");
+        if (resumoVisivel) {
+          e.preventDefault();
+          tentarCopiarTexto();
+        }
+      } else if (e.key === "Escape") {
+        const modal = document.getElementById("placeholderModal");
+        if (!modal.classList.contains("hidden")) {
+          modal.classList.add("hidden");
+          return;
+        }
+        if (state.buscaUc || state.buscaTurma) {
+          state.buscaUc = "";
+          state.buscaTurma = "";
+          document.getElementById("buscaUcInput").value = "";
+          document.getElementById("buscaTurmaInput").value = "";
+          renderSelecaoEsquerda();
+          renderTurmasDireita();
+        }
+      }
+    });
+
+    document.getElementById("themeToggleBtn").addEventListener("click", () => {
+      const isDark = document.documentElement.classList.contains("dark");
+      aplicarTema(isDark ? "light" : "dark");
+    });
+
+    document.getElementById("fontDecBtn").addEventListener("click", () => ajustarFonte(-0.08));
+    document.getElementById("fontResetBtn").addEventListener("click", () => ajustarFonte(0));
+    document.getElementById("fontIncBtn").addEventListener("click", () => ajustarFonte(0.08));
+
+    document.getElementById("modoSecretariaBtn").addEventListener("click", () => setModo("secretaria"));
+    document.getElementById("modoFinanceiroBtn").addEventListener("click", () => setModo("financeiro"));
+
+    document.getElementById("novoAtendimentoBtn").addEventListener("click", novoAtendimento);
+    document.getElementById("sugerirGradeBtn").addEventListener("click", sugerirGradeAutomatica);
+    document.getElementById("copiarUcsBtn").addEventListener("click", copiarUcsSelecionadasTabela01);
+    document.getElementById("copiarTurmasSelecionadasBtn").addEventListener("click", copiarTurmasSelecionadasTabela02);
+
+    document.getElementById("historicoBtn").addEventListener("click", () => {
+      document.getElementById("historicoDrawer").classList.toggle("hidden");
+    });
+    document.getElementById("fecharHistoricoBtn").addEventListener("click", () => {
+      document.getElementById("historicoDrawer").classList.add("hidden");
+    });
+
+    document.getElementById("buscaUcInput").addEventListener("input", (e) => {
+      state.buscaUc = e.target.value;
+      renderSelecaoEsquerda();
+    });
+
+    document.getElementById("buscaTurmaInput").addEventListener("input", (e) => {
+      state.buscaTurma = e.target.value;
+      renderTurmasDireita();
+    });
+
+    document.getElementById("fileInput").addEventListener("change", (e) => {
+      const f = e.target.files?.[0];
+      if (f) carregarExcel(f);
+    });
+
+    document.getElementById("cursoSelect").addEventListener("change", (e) => {
+      selecionarCurso(e.target.value);
+    });
+
+    document.getElementById("selecionarTodasBtn").addEventListener("click", () => {
+      const ucs = getUcsDoCurso();
+      if (!ucs.length) return;
+      const todasMarcadas = ucs.every(u => state.ucsMarcadas.has(u.ucKey));
+      if (todasMarcadas) {
+        state.ucsMarcadas.clear();
+        state.turmaEscolhidaPorUc = {};
+      } else {
+        ucs.forEach(u => state.ucsMarcadas.add(u.ucKey));
+      }
+      renderSelecaoEsquerda();
+      renderTurmasDireita();
+      renderValidadorSelecao();
+      renderResumo();
+      renderFinanceiroDireto();
+    });
+
+    document.getElementById("limparBtn").addEventListener("click", () => {
+      state.ucsMarcadas.clear();
+      state.turmaEscolhidaPorUc = {};
+      state.parcelaPorEtapa = {};
+      renderSelecaoEsquerda();
+      renderTurmasDireita();
+      renderValidadorSelecao();
+      renderResumo();
+      renderFinanceiroDireto();
+    });
+
+    document.getElementById("toggleFinanceiroBtn").addEventListener("click", () => {
+      state.financeiroVisivel = !state.financeiroVisivel;
+      const panel = document.getElementById("financeiroPanel");
+      const btn = document.getElementById("toggleFinanceiroBtn");
+      if (state.financeiroVisivel) {
+        panel.classList.remove("hidden");
+        btn.textContent = "Ocultar Financeiro";
+      } else {
+        panel.classList.add("hidden");
+        btn.textContent = "Exibir Financeiro";
+      }
+      renderResumo();
+    });
+
+    function atualizarDesconto(tipo, valorCustom = null) {
+      state.descontoTipo = tipo;
+      if (valorCustom !== null) state.descontoCustomValor = valorCustom;
+      state.parcelaPorEtapa = {};
+      sincronizarControlesDesconto();
+      renderResumo();
+      renderFinanceiroDireto();
+    }
+
+    document.getElementById("desconto20Check").addEventListener("change", (e) => {
+      atualizarDesconto(e.target.checked ? "20" : "nenhum");
+    });
+
+    document.getElementById("desconto20CheckFin").addEventListener("change", (e) => {
+      atualizarDesconto(e.target.checked ? "20" : "nenhum");
+    });
+
+    document.getElementById("descontoCustomCheck").addEventListener("change", (e) => {
+      atualizarDesconto(e.target.checked ? "custom" : "nenhum");
+    });
+
+    document.getElementById("descontoCustomCheckFin").addEventListener("change", (e) => {
+      atualizarDesconto(e.target.checked ? "custom" : "nenhum");
+    });
+
+    document.getElementById("descontoCustomInput").addEventListener("input", (e) => {
+      atualizarDesconto("custom", parseFloat(e.target.value) || 0);
+    });
+
+    document.getElementById("descontoCustomInputFin").addEventListener("input", (e) => {
+      atualizarDesconto("custom", parseFloat(e.target.value) || 0);
+    });
+
+    document.getElementById("nomeAlunoInput").addEventListener("input", () => renderResumo());
+    document.getElementById("dataParcelaInput").addEventListener("input", () => renderResumo());
+    document.getElementById("numeroContratoInput").addEventListener("input", () => renderResumo());
+    document.getElementById("avisoRematriculaCheck").addEventListener("change", () => renderResumo());
+
+    document.getElementById("copiarBtn").addEventListener("click", tentarCopiarTexto);
+    document.getElementById("copiarTabelaBtn").addEventListener("click", copiarResumoTabela);
+
+    document.getElementById("cancelarCopiaBtn").addEventListener("click", () => {
+      document.getElementById("placeholderModal").classList.add("hidden");
+    });
+
+    document.getElementById("confirmarCopiaBtn").addEventListener("click", () => {
+      document.getElementById("placeholderModal").classList.add("hidden");
+      executarCopiaTexto();
+    });
+  </script>
+</body>
+</html>
